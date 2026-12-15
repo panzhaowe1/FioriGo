@@ -1,0 +1,4 @@
+# Build-time only; FioriGo has zero third-party runtime dependencies.
+# fspack builds Windows exe + NSIS installer, supports Win7 SP1,
+# and embeds PE resources to reduce antivirus false positives.
+fspack>=0.7.2,<0.8

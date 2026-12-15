@@ -1,0 +1,13 @@
+{
+  "_说明": "复制本文件为 systems.json，与 FioriGo.exe 放在同一目录。填入 6 套环境的真实 URL 后保存。留空的环境显示为『未配置地址』且不可打开。",
+  "_填写格式": "https://<系统域名>/<Fiori 启动页路径>，例如 https://sap.example.com/ui5/ui5application/navigator。只接受 http / https 绝对地址。",
+  "_安全说明": "程序不保存、不代填、不传输 SAP 用户名和密码；登录请在 Chrome 页面中手动完成。日志不记录密码、Cookie、Token。",
+  "systems": {
+    "CBC": "",
+    "Starter": "",
+    "Customizing": "",
+    "Quality": "",
+    "Development": "",
+    "Production": ""
+  }
+}

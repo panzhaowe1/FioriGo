@@ -1,0 +1,12 @@
+{
+  "default": "demo",
+  "clients": [
+    {
+      "id": "demo",
+      "name": "示例客户",
+      "icon": null,
+      "logo_has_text": false,
+      "environments": ["CBC", "Starter", "Customizing", "Quality", "Development", "Production"]
+    }
+  ]
+}

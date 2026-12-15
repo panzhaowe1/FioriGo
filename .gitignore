@@ -1,0 +1,44 @@
+# ===== 运行时数据 / 隐私（绝不入库）=====
+# Chrome 登录态、Cookie、Token（最高敏感）
+profiles/
+# 本地操作日志
+FioriGo_logon_logs/
+*.log
+
+# ===== 真实客户业务配置（含真实 SAP 域名 / 客户名）=====
+# 仓库只保留 systems.example.json / clients.example.json 模板
+systems.json
+clients.json
+# 程序自维护的身份槽位
+identities.json
+# 用户拖拽排序 / 使用偏好
+layout.json
+
+# ===== 客户 LOGO 品牌资产（如获授权可单独放行）=====
+assets/icons/clients/
+
+# ===== Python 运行 / 构建产物 =====
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+*.spec
+.pytest_cache/
+.mypy_cache/
+
+# ===== 编辑器 / IDE 工具数据 =====
+.workbuddy/
+.codebuddy/
+.vscode/
+.idea/
+*.swp
+
+# ===== 密钥 / 令牌兜底 =====
+.env
+*.token
+*.pem
+*.key
+id_rsa*

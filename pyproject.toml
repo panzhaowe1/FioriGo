@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "FioriGo"
+version = "0.1.7"
+description = "飞驰 FioriGo - SAP 公有云系统导航器"
+authors = [{ name = "Eric PAN 潘钊炜" }]
+requires-python = ">=3.8"
+dependencies = [
+    "pillow>=10.4.0",
+]
+
+# fspack 依据 PEP 621 入口声明生成 exe；自动识别 src/ 布局，main:main 解析到 src/main.py
+# 入口名即 exe 文件名 → FioriGo_v017.exe；升级版本时同步改这里
+[project.scripts]
+FioriGo_v017 = "main:main"
+
+[tool.fspack]
+# exe 图标；同时由 [project].description / authors 填充 PE 资源段（VS_VERSIONINFO），降低杀软误报
+icon = "app.ico"
+
+[tool.basedpyright]
+typeCheckingMode = "off"
