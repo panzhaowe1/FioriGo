@@ -188,6 +188,14 @@ class App(tk.Tk):
         on_layout_change=None,
     ):
         super().__init__()
+        # fspack loader 的 manifest 声明 PerMonitorV2（DPI-aware），Windows 不做
+        # 位图缩放；而本 UI 的窗口/间距全用硬编码像素，字体用 point。若让 Tk 跟随
+        # 系统 DPI，字体被放大而像素布局不变 → 150% 下拥挤错乱。锁定到 96 DPI
+        # 基准（96/72），使字体与像素布局始终匹配，任何系统缩放下都保持设计尺寸。
+        try:
+            self.tk.call("tk", "scaling", 96.0 / 72.0)
+        except tk.TclError:
+            pass
         self.withdraw()
         self.title(f"{APP_NAME_CN} FioriGo · SAP系统导航器")
         self.geometry(f"{WIN_W}x{WIN_H}")
