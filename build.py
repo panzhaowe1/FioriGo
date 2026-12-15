@@ -21,6 +21,7 @@
 """
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import sys
@@ -51,6 +52,74 @@ def _fspack() -> list[str]:
     return [found]
 
 
+def _build_env() -> dict[str, str]:
+    """构造打包子进程环境变量。
+
+    fspack 编译 C loader 时会调用 gcc/windres。若这些可执行文件位于含空格的
+    路径（如 winget 把 WinLibs 装到 ``C:\\Program Files\\WinGet\\...``），gcc
+    内部拼链接命令会把路径按空格截断，报 ``cannot find C:/Program``。
+    因此这里优先挑选路径“不含空格”的 gcc/windres，把它们所在目录放到 PATH
+    最前面；找不到时保留原 PATH 不动。
+    另外，fspack 生成 NSIS 安装包依赖 ``makensis.exe``，winget 安装的 NSIS Bin
+    不一定在 PATH 中，这里一并补进去。
+    """
+    env = os.environ.copy()
+    if sys.platform != "win32":
+        return env
+
+    preferred_dirs: list[str] = []
+    for name in ("gcc.exe", "windres.exe"):
+        candidates: list[str] = []
+        seen: set[str] = set()
+        # 收集 PATH 上所有同名可执行文件
+        for part in env.get("PATH", "").split(os.pathsep):
+            if not part:
+                continue
+            candidate = os.path.join(part, name)
+            if os.path.isfile(candidate):
+                real = os.path.realpath(candidate)
+                if real.lower() not in seen:
+                    seen.add(real.lower())
+                    candidates.append(candidate)
+        # 额外探测常见无空格安装位置（MSYS2 UCRT64）
+        for extra in (r"C:\msys64\ucrt64\bin", r"C:\msys64\mingw64\bin"):
+            candidate = os.path.join(extra, name)
+            if os.path.isfile(candidate):
+                real = os.path.realpath(candidate)
+                if real.lower() not in seen:
+                    seen.add(real.lower())
+                    candidates.append(candidate)
+        # 优先无空格路径
+        clean = next((c for c in candidates if " " not in c), None)
+        if clean:
+            clean_dir = os.path.dirname(clean)
+            if clean_dir.lower() not in {d.lower() for d in preferred_dirs}:
+                preferred_dirs.append(clean_dir)
+
+    # fspack 生成 NSIS 安装包时调用 makensis.exe；winget 安装的 NSIS Bin
+    # 默认不在 PATH 中，显式补进去（makensis 由 fspack 以完整路径/引号调用，
+    # 路径含空格不会触发 gcc 那种命令拼接被截断的问题）。
+    nsis_dirs: list[str] = []
+    for extra in (r"C:\Program Files (x86)\NSIS\Bin", r"C:\Program Files\NSIS\Bin"):
+        if os.path.isfile(os.path.join(extra, "makensis.exe")):
+            nsis_dirs.append(extra)
+
+    all_prepended = preferred_dirs + nsis_dirs
+    if all_prepended:
+        # 去重且保持顺序，放到 PATH 前面
+        ordered: list[str] = []
+        for d in all_prepended + env.get("PATH", "").split(os.pathsep):
+            if d and d.lower() not in {x.lower() for x in ordered}:
+                ordered.append(d)
+        env["PATH"] = os.pathsep.join(ordered)
+        if preferred_dirs:
+            print("打包使用无空格工具链目录:", ", ".join(preferred_dirs))
+        if nsis_dirs:
+            print("补充 NSIS 工具目录:", ", ".join(nsis_dirs))
+        print()
+    return env
+
+
 def build_exe() -> int:
     cmd = _fspack() + [
         "b", str(ROOT),
@@ -58,7 +127,7 @@ def build_exe() -> int:
         "--py-version", PY_VERSION,
     ]
     print("构建 exe:\n", " ".join(cmd), "\n")
-    return subprocess.run(cmd, cwd=ROOT, check=False).returncode
+    return subprocess.run(cmd, cwd=ROOT, check=False, env=_build_env()).returncode
 
 
 def build_installer() -> int:
@@ -68,7 +137,7 @@ def build_installer() -> int:
         "--no-build",
     ]
     print("生成 NSIS 安装包:\n", " ".join(cmd), "\n")
-    return subprocess.run(cmd, cwd=ROOT, check=False).returncode
+    return subprocess.run(cmd, cwd=ROOT, check=False, env=_build_env()).returncode
 
 
 def main() -> int:
