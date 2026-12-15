@@ -21,6 +21,7 @@
 """
 from __future__ import annotations
 
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -32,14 +33,22 @@ TARGET = "windows"
 
 
 def _fspack() -> list[str]:
-    """返回 fspack 可执行命令；未安装时给出明确提示。"""
-    try:
-        import fspack  # noqa: F401
-    except ImportError:
-        print("未安装 fspack，请先执行：pip install -r requirements-build.txt")
+    """返回 fspack 可执行命令（绝对路径）。
+
+    注意：真正执行的是 PATH 上的 ``fsp.exe``，而不是当前 Python 解释器里的
+    ``fspack`` 包。旧版用 ``import fspack`` 判断，遇到 ``py`` 启动器指向
+    另一个解释器（如 3.14）而 fspack 装在 3.12 时，会误报“未安装”。
+    因此这里直接探测可执行文件，检查对象与实际执行对象保持一致。
+    """
+    exe = "fsp.exe" if sys.platform == "win32" else "fsp"
+    found = shutil.which(exe)
+    if not found:
+        print(
+            f"未在 PATH 找到 {exe}。请先执行：pip install -r requirements-build.txt，"
+            "并确保其 Scripts 目录在 PATH 中（构建用的解释器需与安装 fspack 的解释器一致）。"
+        )
         raise SystemExit(1)
-    cmd = "fsp" if sys.platform != "win32" else "fsp.exe"
-    return [cmd]
+    return [found]
 
 
 def build_exe() -> int:
