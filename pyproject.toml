@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "FioriGo"
-version = "0.1.9"
+version = "0.1.10"
 description = "飞驰 FioriGo - SAP 公有云系统导航器"
 authors = [{ name = "Eric PAN 潘钊炜" }]
 requires-python = ">=3.8"
@@ -13,9 +13,9 @@ dependencies = [
 ]
 
 # fspack 依据 PEP 621 入口声明生成 exe；自动识别 src/ 布局，main:main 解析到 src/main.py
-# 入口名即 exe 文件名 → FioriGo_v019.exe；升级版本时同步改这里
+# 入口名即 exe 文件名 → FioriGo_v020.exe；升级版本时同步改这里
 [project.scripts]
-FioriGo_v019 = "main:main"
+FioriGo_v020 = "main:main"
 
 [tool.fspack]
 # 不入库客户图标 app.ico；省略 icon 时 fspack 回退默认图标。

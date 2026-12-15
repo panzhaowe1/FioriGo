@@ -32,6 +32,8 @@ from PIL import Image, ImageTk
 WIN_W = 390
 WIN_H = 280
 PAD = 12
+TITLEBAR_H = 30          # 自绘标题栏高度
+CORNER_RADIUS = 14       # 圆角半径（SetWindowRgn）
 
 OPEN_CHECK_TIMEOUT = 2.0    # 打开前即时检查的超时：同步执行，短一些避免卡界面
 
@@ -87,6 +89,7 @@ FONT_BODY = ("Microsoft YaHei UI", 10)
 FONT_FOOTER = ("Microsoft YaHei UI", 9)           # 页脚按钮
 FONT_META = ("Microsoft YaHei UI", 8)             # 版本/作者：最小字号，退到背景层
 FONT_PILL = ("Microsoft YaHei UI", 10, "bold")
+FONT_TITLE_BAR = ("Microsoft YaHei UI", 9)
 
 DRAG_THRESHOLD = 5
 PINNED_COUNT = 3
@@ -201,6 +204,8 @@ class App(tk.Tk):
         self.geometry(f"{WIN_W}x{WIN_H}")
         self.resizable(False, False)
         self.configure(bg=BG)
+        # 无系统标题栏：自绘圆角窗口（顶部条负责拖动/关闭，四角用 SetWindowRgn 裁圆）。
+        self.overrideredirect(True)
         try:
             self.iconbitmap(str(app_icon_path()))
         except (tk.TclError, OSError):
@@ -251,34 +256,68 @@ class App(tk.Tk):
         self._center()
         self.update_idletasks()
         self.deiconify()
-        # 窗口映射后再改 Windows 样式位，否则拿不到有效句柄
-        self.after(0, self._disable_maximize)
+        # 窗口映射后再裁圆角，否则拿不到有效句柄
+        self.after(0, self._apply_round)
         # 健康检查改为手动触发：启动与切换环境都不自动发请求，只由「刷新」按钮触发
         self.after(200, self._poll)
 
-    def _disable_maximize(self) -> None:
-        """去掉标题栏最大化按钮：窗口不可全屏，留着会误导用户。仅 Windows 生效。
-        必须在窗口映射后调用，且用 Ptr 版 API（64 位进程下 W 版会失败）。
-        """
+    # ---------------- 自绘标题栏 / 圆角窗口 ----------------
+
+    def _build_titlebar(self) -> None:
+        """无系统标题栏后的自绘顶部条：标题 + 最小化 + 关闭，整条可拖动。"""
+        bar = tk.Frame(self, bg=STAGE_BG, height=TITLEBAR_H)
+        bar.pack(fill="x", side="top")
+        bar.pack_propagate(False)
+
+        title = tk.Label(
+            bar, text=f"{APP_NAME_CN} FioriGo", font=FONT_TITLE_BAR,
+            bg=STAGE_BG, fg=MUTED,
+        )
+        title.pack(side="left", padx=(14, 0))
+        title.bind("<ButtonPress-1>", self._title_press)
+        title.bind("<B1-Motion>", self._title_drag)
+
+        btn_cfg = dict(
+            bg=STAGE_BG, fg=MUTED, activebackground=ENV_BAR_BG,
+            activeforeground=TEXT, relief="flat", bd=0, cursor="hand2",
+            font=FONT_TITLE_BAR,
+        )
+        minus = tk.Button(bar, text="─", width=2, command=self.iconify, **btn_cfg)
+        minus.pack(side="right", padx=(0, 2))
+        close = tk.Button(bar, text="✕", width=2, command=self.destroy, **btn_cfg)
+        close.pack(side="right", padx=(0, 6))
+
+        # 空白区也能拖动；按钮除外（按钮有自己的 command）
+        for w in (bar, title):
+            w.bind("<ButtonPress-1>", self._title_press)
+            w.bind("<B1-Motion>", self._title_drag)
+        bar.bind("<Double-Button-1>", lambda e: self.iconify())
+
+    def _title_press(self, event) -> None:
+        self._drag_origin = (event.x_root, event.y_root, self.winfo_x(), self.winfo_y())
+
+    def _title_drag(self, event) -> None:
+        if not getattr(self, "_drag_origin", None):
+            return
+        dx = event.x_root - self._drag_origin[0]
+        dy = event.y_root - self._drag_origin[1]
+        self.geometry(f"+{self._drag_origin[2] + dx}+{self._drag_origin[3] + dy}")
+
+    def _apply_round(self) -> None:
+        """用 Windows SetWindowRgn 把窗口裁成圆角；失败则保持方角（不影响功能）。"""
         if sys.platform != "win32":
             return
         try:
             import ctypes
-            from ctypes import wintypes
 
-            user32 = ctypes.windll.user32
-            hwnd = user32.GetParent(self.winfo_id())
-            if not hwnd:
-                hwnd = self.winfo_id()
-            get_long = user32.GetWindowLongPtrW
-            set_long = user32.SetWindowLongPtrW
-            get_long.restype = ctypes.c_longlong
-            set_long.restype = ctypes.c_longlong
-            style = get_long(hwnd, -16)  # GWL_STYLE
-            style &= ~0x00010000         # WS_MAXIMIZEBOX
-            set_long(hwnd, -16, style)
-            # SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_FRAMECHANGED 让样式生效
-            user32.SetWindowPos(hwnd, 0, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0004 | 0x0020)
+            hwnd = ctypes.windll.user32.GetParent(self.winfo_id()) or self.winfo_id()
+            w, h = self.winfo_width(), self.winfo_height()
+            if w <= 0 or h <= 0:
+                return
+            r = CORNER_RADIUS
+            gdi32 = ctypes.windll.gdi32
+            region = gdi32.CreateRoundRectRgn(0, 0, w + 1, h + 1, r, r)
+            ctypes.windll.user32.SetWindowRgn(hwnd, region, True)
         except Exception:
             pass
 
@@ -419,13 +458,20 @@ class App(tk.Tk):
 
     # ---------------- UI ----------------
     def _build_ui(self) -> None:
+        # 自绘标题栏：无系统标题栏后负责拖动/最小化/关闭（圆润外观的一部分）
+        self._build_titlebar()
+
+        # 圆角内容容器：外圈 1px 边框色，内部才是原 UI；整体被 SetWindowRgn 裁成圆角
+        self._body = tk.Frame(self, bg=BORDER)
+        self._body.pack(fill="both", expand=True, padx=1, pady=(0, 1))
+
         # 顶部 2px 品牌签名线：唯一允许出现客户品牌色的地方
-        self.signature = tk.Frame(self, bg=MUTED, height=2)
+        self.signature = tk.Frame(self._body, bg=MUTED, height=2)
         self.signature.pack(fill="x", side="top")
         self.signature.pack_propagate(False)
 
         # 展示区：画廊式居中舞台。渐变让 LOGO 两侧的留白有纵深，切换按钮独立占右侧角落
-        header = tk.Frame(self, bg=STAGE_BG, height=52)
+        header = tk.Frame(self._body, bg=STAGE_BG, height=52)
         header.pack(fill="x")
         header.pack_propagate(False)
 
@@ -471,29 +517,29 @@ class App(tk.Tk):
         self._update_client_button()
 
         # 展示区 / 环境区 1px 分界
-        tk.Frame(self, bg=HAIRLINE, height=1).pack(fill="x")
+        tk.Frame(self._body, bg=HAIRLINE, height=1).pack(fill="x")
 
         # 环境选择区：灰底控件条
-        self.pill_bar = tk.Frame(self, bg=ENV_BAR_BG, height=36)
+        self.pill_bar = tk.Frame(self._body, bg=ENV_BAR_BG, height=36)
         self.pill_bar.pack(fill="x", padx=PAD, pady=(6, 2))
         self.pill_bar.pack_propagate(False)
 
         # 详情区：白底内容卡
         self.detail = tk.Frame(
-            self, bg=CARD_BG, highlightbackground=BORDER, highlightthickness=1
+            self._body, bg=CARD_BG, highlightbackground=BORDER, highlightthickness=1
         )
         self.detail.pack(fill="x", padx=PAD, pady=(4, 6))
 
         # 异常横幅：仅异常时 pack
         self.banner_text = tk.StringVar()
         self.banner = tk.Label(
-            self, textvariable=self.banner_text, font=FONT_BODY,
+            self._body, textvariable=self.banner_text, font=FONT_BODY,
             bg=ERROR_BG, fg=ERROR_FG, anchor="w", justify="left",
             wraplength=WIN_W - 40, padx=12, pady=5,
         )
 
         # 页脚：左刷新 / 中版本作者 / 右日志
-        self._footer = tk.Frame(self, bg=FOOTER_BG, height=32)
+        self._footer = tk.Frame(self._body, bg=FOOTER_BG, height=32)
         self._footer.pack(side="bottom", fill="x")
         self._footer.pack_propagate(False)
         tk.Frame(self._footer, bg=HAIRLINE, height=1).pack(fill="x", side="top")
@@ -1309,6 +1355,7 @@ class App(tk.Tk):
         h = max(200, self.winfo_reqheight())
         x, y = self.winfo_x(), self.winfo_y()
         self.geometry(f"{WIN_W}x{h}+{x}+{y}")
+        self.after(0, self._apply_round)
 
     def _center(self) -> None:
         self.update_idletasks()

@@ -3,6 +3,14 @@
 本文件记录每个版本的变更。程序版本以 `src/config.py` 的 `APP_VERSION` 为准，
 exe 文件名由 `pyproject.toml` 的 `[project.scripts]` 入口名决定。
 
+## v0.1.10（2026-12-16）
+
+- 外观圆润化：去掉系统标题栏，改用自绘顶部条（标题 / 最小化 / 关闭，整条可拖动），
+  并用 Windows SetWindowRgn 将窗口裁成四角圆角，外加 1px 柔和边框。
+- PyInstaller 脚本新增 `onefile` 模式（`python build_pyinstaller.py onefile`），
+  可产出单文件 exe；默认仍为 onedir。
+- 版本升级到 v0.1.10，exe 名 `FioriGo_v020.exe`。
+
 ## v0.1.9（2026-12-16）
 
 - 打包脚本拆为两套、互不干扰：`build_fsp.py`（fspack，exe + NSIS，支持 Win7）
@@ -11,6 +19,7 @@ exe 文件名由 `pyproject.toml` 的 `[project.scripts]` 入口名决定。
 - 新增 `requirements-build-pyinstaller.txt`，两套构建依赖彼此独立。
 - 修复高 DPI（125%/150%）下界面字号被放大、布局错乱：锁定 Tk scaling 到
   96 DPI 基准，内容区在任何系统缩放下保持设计尺寸。
+- PyInstaller 路线补全：`--noconsole` 无黑窗、产物隔离、ASCII 依赖清单。
 - 版本升级到 v0.1.9，exe 名 `FioriGo_v019.exe`。
 
 ## v0.1.8（2026-12-15）
