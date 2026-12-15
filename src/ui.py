@@ -1072,6 +1072,9 @@ class App(tk.Tk):
             entries[0],
         )
         url = self._url_for(env_key) or getattr(chosen, "url", "")
+        # 方案 A：红灯环境二次确认，用户可取消，也可选择「仍然打开」继续
+        if not self._confirm_open_if_red(env_key):
+            return
         ok, err = open_system(
             self.chrome_path,
             url,
@@ -1079,6 +1082,70 @@ class App(tk.Tk):
         )
         if not ok:
             self._show_error(err)
+
+    def _confirm_open_if_red(self, env_key: str) -> bool:
+        """当前环境健康检查为红灯时弹确认框；返回 False 表示取消打开。
+
+        非红灯（含未检查/灰点）直接放行，保持诊断不阻断的原则。
+        """
+        result = self.results.get(_norm(env_key))
+        if not result:
+            return True
+        if self._status_color(env_key) != STATUS_RED:
+            return True
+
+        label = getattr(result, "label", "") or "异常"
+        detail = getattr(result, "detail", "") or ""
+        msg = f"环境「{self._label(env_key)}」健康检查为「{label}」"
+        if detail:
+            msg += f"（{detail}）"
+        msg += "，地址可能无法打开。\n\n仍要打开浏览器吗？"
+
+        choice = {"open": False}
+        try:
+            dlg = tk.Toplevel(self)
+            dlg.title("FioriGo - 环境状态异常")
+            dlg.resizable(False, False)
+            dlg.configure(bg=CARD_BG)
+            dlg.transient(self)
+
+            tk.Label(
+                dlg, text=msg, font=FONT_BODY, fg=TEXT, bg=CARD_BG,
+                wraplength=320, justify="left",
+            ).pack(padx=PAD * 2, pady=(PAD * 2, PAD))
+
+            row = tk.Frame(dlg, bg=CARD_BG)
+            row.pack(fill="x", padx=PAD * 2, pady=(0, PAD * 2))
+
+            def cancel() -> None:
+                choice["open"] = False
+                dlg.destroy()
+
+            def proceed() -> None:
+                choice["open"] = True
+                dlg.destroy()
+
+            tk.Button(
+                row, text="仍然打开", command=proceed, font=FONT_BODY,
+                bg=ACCENT, fg="#FFFFFF", relief="flat", bd=0, width=10,
+                cursor="hand2",
+            ).pack(side="right")
+            tk.Button(
+                row, text="取消", command=cancel, font=FONT_BODY,
+                bg=ENV_BAR_BG, fg=TEXT, relief="flat", bd=0, width=8,
+                cursor="hand2",
+            ).pack(side="right", padx=(0, 8))
+
+            dlg.update_idletasks()
+            x = self.winfo_rootx() + (self.winfo_width() - dlg.winfo_width()) // 2
+            y = self.winfo_rooty() + (self.winfo_height() - dlg.winfo_height()) // 2
+            dlg.wm_geometry(f"+{x}+{y}")
+            dlg.protocol("WM_DELETE_WINDOW", cancel)
+            dlg.grab_set()
+            dlg.wait_window(dlg)
+            return choice["open"]
+        except Exception:
+            return True
 
     # ---------------- 状态 / 健康检查 ----------------
     def _set_banner(self, text: str, bg=ERROR_BG, fg=ERROR_FG) -> None:
