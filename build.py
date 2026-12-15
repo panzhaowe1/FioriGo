@@ -27,7 +27,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 
-PY_VERSION = "3.12"
+PY_VERSION = "3.12.10"   # fspack 3.12 短版本解析为 3.12.10（最后一个带 Win7 重编译 DLL 的 3.12）；显式锁定避免歧义
 TARGET = "windows"
 
 

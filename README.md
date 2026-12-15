@@ -28,7 +28,7 @@ Google Chrome 打开对应地址，用户在 Chrome 页面内自行输入用户�
 
 ### 2.1 技术环境
 
-- 开发语言：Python 3.12.9
+- 开发语言：Python 3.12.10（与 fspack 打包内嵌运行时版本一致）
 - 操作系统：Windows 7 SP1 及以上（Win7 需预装 UCRT / KB2999226）
 - 架构：x86_64（64 位）
 - 用户权限：普通用户即可运行，无管理员权限
@@ -235,7 +235,7 @@ Google Chrome 打开对应地址，用户在 Chrome 页面内自行输入用户�
 
 | 层级 | 技术 |
 |------|------|
-| 开发语言 | Python 3.12.9 |
+| 开发语言 | Python 3.12.10（打包内嵌运行时版本） |
 | GUI | tkinter（标准库） |
 | 健康检查 | urllib（标准库），点「刷新」手动检查 |
 | 浏览器调用 | 本机 Google Chrome |
@@ -319,7 +319,7 @@ FioriGo_v018.exe
 
 本版本采用：
 
-**Python 3.12.9 + fspack 打包（exe / NSIS 安装包）+ tkinter 轻量 GUI + 调用本机 Chrome
+**Python 3.12.10 + fspack 打包（exe / NSIS 安装包）+ tkinter 轻量 GUI + 调用本机 Chrome
 + 按 客户×环境×身份 隔离 Profile + 手动刷新健康检查 + 本地日志 + 多客户可配置地址。**
 
 该方案兼顾：免安装、低资源占用、快速打开 SAP 系统、保留地址栏、登录态隔离且不保存密码、
@@ -351,7 +351,7 @@ dist/release/win7-compat-report.txt
 
 要点：
 
-- Python 版本固定 3.12，走 fspack 的 Win7 重编译 DLL 路径（3.9–3.14 均支持 Win7）
+- Python 版本固定 3.12.10，走 fspack 的 Win7 重编译 DLL 路径（3.12 系列中最后一个带二进制 embed 与 Win7 重编译 DLL 的版本）
 - Win7 目标机需已安装 UCRT（KB2999226）；NSIS 安装包启动时检测并提示，Win10/11 自带
 - 未配置代码签名证书，故不签名；若仍被拦截，可提交杀软白名单，或配置
   `[tool.fspack]` 的 `sign-exe-certificate` / `sign-exe-password` 后签名
