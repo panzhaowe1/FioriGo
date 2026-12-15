@@ -1,18 +1,19 @@
 # -*- coding: utf-8 -*-
-"""FioriGo 打包脚本 B：PyInstaller（onedir，win7 不支持，需 Win8+）。
+"""FioriGo 打包脚本 B：PyInstaller（win7 不支持，需 Win8+）。
 
 前置：pip install pyinstaller（见 requirements-build-pyinstaller.txt）
 
 用法：
-    python build_pyinstaller.py          # 构建 onedir 程序
-    python build_pyinstaller.py clean    # 清理旧产物与构建缓存
+    python build_pyinstaller.py            # 构建 onedir 程序（默认，启动快）
+    python build_pyinstaller.py onefile    # 构建单文件 exe（启动稍慢，便于分发）
+    python build_pyinstaller.py clean      # 清理旧产物与构建缓存
 
-与 build_fsp.py 完全独立：本脚本只写 dist_pyinstaller/ 与 build/，
+与 build_fsp.py 完全独立：本脚本只写 dist_pyinstaller/ 与 build_pyinstaller/，
 不触碰 fspack 的 dist/，两套产物可共存、互不影响。
 
 产物：
-    dist_pyinstaller/FioriGo_v019.exe
-    dist_pyinstaller/_internal/...（onedir 运行时）
+    onedir  : dist_pyinstaller/FioriGo_v019/FioriGo_v019.exe + _internal/
+    onefile : dist_pyinstaller/FioriGo_v019.exe（单文件）
 
 说明：
     - 入口 src/main.py 使用平铺导入（from config import ...），用 --paths src
@@ -63,7 +64,7 @@ def clean() -> None:
             print("已删除文件:", target)
 
 
-def build() -> int:
+def build(onefile: bool = False) -> int:
     pi_cmd, pi_desc = _pyinstaller()
     print("使用 PyInstaller:", pi_desc)
     icon = ROOT / "app.ico"
@@ -71,7 +72,7 @@ def build() -> int:
     cmd += [
         "--noconfirm",
         "--clean",
-        "--onedir",
+        "--onefile" if onefile else "--onedir",
         "--noconsole",                # GUI 程序：不弹黑色控制台窗口（等价 fspack 的 -mwindows）
         "--name", EXE_NAME,
         "--distpath", str(DIST),          # 产物独立到 dist_pyinstaller/，不碰 fspack 的 dist/
@@ -81,14 +82,23 @@ def build() -> int:
     ]
     if icon.is_file():
         cmd += ["--icon", str(icon)]
+    if onefile:
+        # 单文件要把图标与资源内嵌进 exe（Windows 下 --add-data 分隔符是分号）
+        cmd += ["--add-data", f"{icon};."] if icon.is_file() else []
+        assets = ROOT / "assets"
+        if assets.is_dir():
+            cmd += ["--add-data", f"{assets};assets"]
     cmd += [str(ROOT / "src" / "main.py")]
 
-    print("构建 PyInstaller onedir:\n", " ".join(cmd), "\n")
+    print(f"构建 PyInstaller {'onefile' if onefile else 'onedir'}:\n", " ".join(cmd), "\n")
     rc = subprocess.run(cmd, cwd=ROOT, check=False).returncode
     if rc == 0:
-        # onedir 的 exe 在 dist_pyinstaller/<EXE_NAME>/ 内，app_dir() 指向该目录，
-        # 资源必须复制到那里而不是 dist_pyinstaller/ 根。
-        copy_runtime_resources(DIST / EXE_NAME)
+        if onefile:
+            # onefile 的 exe 直接在 dist_pyinstaller/ 根，配置放同目录供用户编辑
+            copy_runtime_resources(DIST)
+        else:
+            # onedir 的 exe 在 dist_pyinstaller/<EXE_NAME>/ 内，app_dir() 指向该目录
+            copy_runtime_resources(DIST / EXE_NAME)
     return rc
 
 
@@ -98,7 +108,7 @@ def main() -> int:
     if mode == "clean":
         clean()
         return 0
-    rc = build()
+    rc = build(onefile=(mode == "onefile"))
     if rc != 0:
         return rc
     print(f"完成。产物在 {DIST.relative_to(ROOT)}/。")
