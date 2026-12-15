@@ -356,6 +356,10 @@ dist/release/win7-compat-report.txt
 
 ## 附录 B：配置文件说明
 
+从源码/仓库运行时，先把两个模板复制为实际配置再按需填写：
+`clients.example.json` → `clients.json`，`systems.example.json` → `systems.json`。
+这两个实际文件含客户名称与 SAP 地址，已在 `.gitignore` 中排除，不会入库。
+
 - `clients.json`：客户清单（id、名称、LOGO、`logo_has_text`、环境列表），顶层 `default` 为默认客户
 - `systems.json`：`systems` 为全局地址兜底；`clients` 段按客户 id 定制各环境地址
 - `layout.json`：用户拖拽排序结果（按客户保存置顶顺序），决定默认打开的环境
