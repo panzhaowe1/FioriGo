@@ -270,28 +270,50 @@ class App(tk.Tk):
         bar.pack_propagate(False)
 
         title = tk.Label(
-            bar, text=f"{APP_NAME_CN} FioriGo", font=FONT_TITLE_BAR,
+            bar, text=f"{APP_NAME_CN} FioriGo · SAP系统导航器", font=FONT_TITLE_BAR,
             bg=STAGE_BG, fg=MUTED,
         )
         title.pack(side="left", padx=(14, 0))
-        title.bind("<ButtonPress-1>", self._title_press)
-        title.bind("<B1-Motion>", self._title_drag)
 
         btn_cfg = dict(
             bg=STAGE_BG, fg=MUTED, activebackground=ENV_BAR_BG,
             activeforeground=TEXT, relief="flat", bd=0, cursor="hand2",
             font=FONT_TITLE_BAR,
         )
-        minus = tk.Button(bar, text="─", width=2, command=self.iconify, **btn_cfg)
-        minus.pack(side="right", padx=(0, 2))
+        # side="right" 时先 pack 的排在最右：先关闭(最右)、后最小化(其左)
         close = tk.Button(bar, text="✕", width=2, command=self.destroy, **btn_cfg)
         close.pack(side="right", padx=(0, 6))
+        minus = tk.Button(bar, text="─", width=2, command=self._minimize, **btn_cfg)
+        minus.pack(side="right", padx=(0, 2))
 
-        # 空白区也能拖动；按钮除外（按钮有自己的 command）
+        # 标题栏空白区与标题文字都可拖动/双击最小化；按钮保留自身 command
         for w in (bar, title):
             w.bind("<ButtonPress-1>", self._title_press)
             w.bind("<B1-Motion>", self._title_drag)
-        bar.bind("<Double-Button-1>", lambda e: self.iconify())
+            w.bind("<Double-Button-1>", lambda e: self._minimize())
+
+    def _minimize(self) -> None:
+        """最小化无标题栏窗口：overrideredirect 的窗口默认不在任务栏，
+        先临时关掉该属性让它出现在任务栏并最小化，恢复后再套回圆角无边框。"""
+        if sys.platform != "win32":
+            self.iconify()
+            return
+        try:
+            self.overrideredirect(False)
+            self.iconify()
+            self.after(100, self._wait_restore)
+        except Exception:
+            pass
+
+    def _wait_restore(self) -> None:
+        try:
+            if self.state() == "iconic":
+                self.after(100, self._wait_restore)
+            else:
+                self.overrideredirect(True)
+                self.after(0, self._apply_round)
+        except Exception:
+            pass
 
     def _title_press(self, event) -> None:
         self._drag_origin = (event.x_root, event.y_root, self.winfo_x(), self.winfo_y())
@@ -310,14 +332,23 @@ class App(tk.Tk):
         try:
             import ctypes
 
-            hwnd = ctypes.windll.user32.GetParent(self.winfo_id()) or self.winfo_id()
+            user32 = ctypes.windll.user32
+            hwnd = user32.GetParent(self.winfo_id()) or self.winfo_id()
             w, h = self.winfo_width(), self.winfo_height()
             if w <= 0 or h <= 0:
                 return
             r = CORNER_RADIUS
-            gdi32 = ctypes.windll.gdi32
-            region = gdi32.CreateRoundRectRgn(0, 0, w + 1, h + 1, r, r)
-            ctypes.windll.user32.SetWindowRgn(hwnd, region, True)
+            region = ctypes.windll.gdi32.CreateRoundRectRgn(0, 0, w + 1, h + 1, r, r)
+            user32.SetWindowRgn(hwnd, region, True)
+            # 无标题栏窗口默认不进任务栏；加 WS_EX_APPWINDOW 让它显示，
+            # 这样最小化后用户能从任务栏点回来（配合 _minimize）。
+            get_long = user32.GetWindowLongPtrW
+            set_long = user32.SetWindowLongPtrW
+            get_long.restype = ctypes.c_longlong
+            set_long.restype = ctypes.c_longlong
+            ex_style = get_long(hwnd, -20)  # GWL_EXSTYLE
+            if not (ex_style & 0x00040000):  # WS_EX_APPWINDOW
+                set_long(hwnd, -20, ex_style | 0x00040000)
         except Exception:
             pass
 

@@ -3,13 +3,21 @@
 本文件记录每个版本的变更。程序版本以 `src/config.py` 的 `APP_VERSION` 为准，
 exe 文件名由 `pyproject.toml` 的 `[project.scripts]` 入口名决定。
 
+## v0.1.11（2026-12-16）
+
+- 标题栏补回完整标题「飞驰 FioriGo · SAP系统导航器」。
+- 修复自绘标题栏：最小化改为真正可用（无边框窗口临时脱离 overrideredirect 再最小化，
+  并加入任务栏以便恢复），双击标题栏可最小化，最小化/关闭按钮顺序调整为常规左-右。
+- 修正 exe 版本后缀规则：`0.1.10` 对应 `v0110`（此前误写为 `v020`）；本版为 v0.1.11 / `v0111`。
+- 版本升级到 v0.1.11，exe 名 `FioriGo_v0111.exe`。
+
 ## v0.1.10（2026-12-16）
 
 - 外观圆润化：去掉系统标题栏，改用自绘顶部条（标题 / 最小化 / 关闭，整条可拖动），
   并用 Windows SetWindowRgn 将窗口裁成四角圆角，外加 1px 柔和边框。
 - PyInstaller 脚本新增 `onefile` 模式（`python build_pyinstaller.py onefile`），
   可产出单文件 exe；默认仍为 onedir。
-- 版本升级到 v0.1.10，exe 名 `FioriGo_v020.exe`。
+- 版本升级到 v0.1.10，exe 名 `FioriGo_v0110.exe`。
 
 ## v0.1.9（2026-12-16）
 
