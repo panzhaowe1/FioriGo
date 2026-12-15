@@ -1,3 +1,51 @@
+# FioriGo · 飞驰
+
+**轻量 Windows 桌面导航器：集中管理多套 SAP 公有云系统，一键在 Chrome 中打开。**
+
+FioriGo 只做两件事——**聚合系统入口**、**启动本机浏览器**。它不保存、不代填、不传输任何
+账号密码，登录始终在你自己的 Chrome 里完成；Chrome Profile 按 `客户 × 环境 × 身份` 隔离，
+多套系统、多个账号并行使用互不串号。
+
+> 适用人群：需要频繁在多套 SAP 公有云环境间切换的业务、运维、开发人员。
+
+## 核心特性
+
+- **一键直达**：客户 / 环境两级导航，点击环境卡片即用本机 Chrome 打开对应地址，保留地址栏便于复制。
+- **登录态隔离**：Profile 按 `客户 × 环境 × 身份` 隔离，多用户、多系统并行不互相顶号。
+- **密码不落地**：不保存 SAP 账号密码、不做 SSO、不自动填表，凭据交给 Chrome 由用户自行管理。
+- **健康自检**：点「刷新」手动检查连通性；异常环境显示红灯，打开前二次确认，不阻断用户判断。
+- **拖拽排序**：常用环境置顶，顺序按客户保存；无检查结果的卡片点击时会先即时检查一次。
+- **零运行时依赖**：目标机无需 Python / WebView2 / CEF，仅依赖本机已安装的 Google Chrome。
+- **两套打包路线**：`build_fsp.py`（fspack，支持 Win7 SP1，产出 NSIS 安装包）/ `build_pyinstaller.py`（PyInstaller，onedir 或 onefile，Win8+）。
+- **克制的设计**：无系统标题栏的圆角窗口、自绘顶部条、1px 柔和边框；无后台驻留、无自动更新、无数据上传。
+
+## 快速开始
+
+**终端用户**：双击发行包中的 `FioriGo_v0111.exe` → 在环境列表点击目标环境即可。
+免安装版需保证 `systems.json` / `clients.json` 等配置与 exe 同目录；安装包版直接双击安装。
+
+**开发者**：
+
+```bash
+uv sync                       # 安装运行环境（Python 3.12.10）
+uv run python src/main.py     # 从源码启动
+
+python build_fsp.py           # fspack → dist/ + NSIS 安装包（支持 Win7）
+python build_pyinstaller.py   # PyInstaller onedir
+python build_pyinstaller.py onefile   # PyInstaller 单文件 exe
+```
+
+> 首次从源码运行前，把 `systems.example.json` / `clients.example.json` 分别复制为 `systems.json` / `clients.json` 并填写实际地址；这两个真实配置文件不入库。
+
+## 文档导航
+
+- **功能说明书**（行为、配置、限制的完整说明）：见下文
+- **版本历史**：[CHANGELOG.md](CHANGELOG.md)
+- **配置模板**：`systems.example.json`、`clients.example.json`
+- **构建依赖**：`requirements-build.txt`（fspack）、`requirements-build-pyinstaller.txt`（PyInstaller）
+
+---
+
 # 飞驰 FioriGo 功能说明书
 
 | 项目 | 内容 |
