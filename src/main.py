@@ -7,12 +7,20 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
-from config import APP_VERSION, PROFILE_MODE, load_config, load_client_urls, app_dir
-from chrome import find_chrome
-from logger import setup_logging
-from ui import App
+# fspack 打包后，入口由 runpy 从 dist/src/src/main.py 加载，而生成的 wrapper
+# 只把 dist/src 放进 sys.path；这里显式把本文件所在的 src/ 放到最前，保证
+# config / chrome / logger / ui 这些平铺导入在打包环境里也能解析。
+_LOCAL_SRC = str(Path(__file__).resolve().parent)
+if _LOCAL_SRC not in sys.path:
+    sys.path.insert(0, _LOCAL_SRC)
+
+from config import APP_VERSION, PROFILE_MODE, load_config, load_client_urls, app_dir  # noqa: E402
+from chrome import find_chrome  # noqa: E402
+from logger import setup_logging  # noqa: E402
+from ui import App  # noqa: E402
 
 # 环境显示名：底层 key 不变，只换「给用户看的马甲」
 ENV_LABEL = {

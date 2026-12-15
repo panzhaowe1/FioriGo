@@ -65,6 +65,7 @@ def icon_dir() -> Path:
     """
     if getattr(sys, "frozen", False):
         candidates = [
+            Path(app_dir()) / "assets" / "icons",
             Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
             / "assets" / "icons",
         ]

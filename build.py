@@ -120,6 +120,36 @@ def _build_env() -> dict[str, str]:
     return env
 
 
+# 运行时资源：fspack 会把整个项目复制进 dist/src，但 app_dir() 在打包态
+# 指向 exe 所在的 dist/ 根目录。这里把程序真正要读的配置和图标补到根目录，
+# 保证双击 exe 时能加载到系统列表和图标。
+DIST_RUNTIME_FILES = (
+    "systems.json",
+    "clients.json",
+    "identities.json",
+    "layout.json",
+    "app.ico",
+)
+DIST_RUNTIME_DIRS = ("assets",)
+
+
+def _copy_runtime_resources() -> None:
+    dist = ROOT / "dist"
+    if not dist.is_dir():
+        return
+    for name in DIST_RUNTIME_FILES:
+        src = ROOT / name
+        if src.is_file():
+            shutil.copy2(src, dist / name)
+    for name in DIST_RUNTIME_DIRS:
+        src = ROOT / name
+        dst = dist / name
+        if src.is_dir():
+            if dst.exists():
+                shutil.rmtree(dst)
+            shutil.copytree(src, dst)
+
+
 def build_exe() -> int:
     cmd = _fspack() + [
         "b", str(ROOT),
@@ -127,7 +157,10 @@ def build_exe() -> int:
         "--py-version", PY_VERSION,
     ]
     print("构建 exe:\n", " ".join(cmd), "\n")
-    return subprocess.run(cmd, cwd=ROOT, check=False, env=_build_env()).returncode
+    rc = subprocess.run(cmd, cwd=ROOT, check=False, env=_build_env()).returncode
+    if rc == 0:
+        _copy_runtime_resources()
+    return rc
 
 
 def build_installer() -> int:
