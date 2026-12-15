@@ -4,10 +4,11 @@
 |------|------|
 | 产品英文名 | FioriGo |
 | 产品中文名 | 飞驰 |
-| 程序版本 | v0.1.7 |
+| 程序版本 | v0.1.8 |
 | 文档版本 | V1.0 |
 | 文档日期 | 2026-12-15 |
 | 文档状态 | 已确认 |
+| 版本说明 | 见 [CHANGELOG.md](CHANGELOG.md) |
 | 适用用户 | 需要访问 SAP 公有云多套系统的业务 / 运维 / 开发人员 |
 | 软件形态 | Windows 桌面程序（exe + runtime 目录），可选 NSIS 安装包 |
 
@@ -107,7 +108,7 @@ Google Chrome 打开对应地址，用户在 Chrome 页面内自行输入用户�
 
 ### 4.1 启动流程
 
-1. 用户双击 `FioriGo_v017.exe`
+1. 用户双击 `FioriGo_v018.exe`
 2. 程序启动，不弹出命令行窗口
 3. 检查本机 Chrome 是否安装；未安装则显示错误提示
 4. 显示主界面，各环境状态点为灰色（未检查）
@@ -195,11 +196,11 @@ Google Chrome 打开对应地址，用户在 Chrome 页面内自行输入用户�
 | 时间 | 2026-12-15 22:19:05 |
 | 级别 | INFO / WARN |
 | 用户 | 本机 Windows 用户名 |
-| 版本 | v0.1.7 |
+| 版本 | v0.1.8 |
 | 操作 | 启动程序 / 布局保存 |
 | 结果 | 成功 / 失败 |
 | 耗时 | 0 |
-| 消息 | 启动 v0.1.7 \| 客户 2 \| 环境 6 \| 启动项 6 |
+| 消息 | 启动 v0.1.8 \| 客户 2 \| 环境 6 \| 启动项 6 |
 
 - 禁止记录：SAP 用户名 / 密码、Cookie、Token、Authorization Header、带敏感参数的完整 URL
 
@@ -250,7 +251,7 @@ Google Chrome 打开对应地址，用户在 Chrome 页面内自行输入用户�
 用户
  │
  ▼
-FioriGo_v017.exe
+FioriGo_v018.exe
  │
  ├─ 配置模块（clients.json / systems.json / layout.json）
  ├─ Chrome 检测与启动模块
@@ -311,7 +312,7 @@ FioriGo_v017.exe
 | 健康检查 | 点「刷新」手动检查、仅作诊断、红灯二次确认后可打开 |
 | 日志保留 | 按日分文件，保留 90 天，单文件 10MB 滚动，不自动上传 |
 | Chrome 保存密码 | 不干预 Chrome 自带保存密码提示，由用户自行决定 |
-| 应用名称与图标 | 飞驰 FioriGo；exe 名 `FioriGo_v017.exe`；图标 app.ico |
+| 应用名称与图标 | 飞驰 FioriGo；exe 名 `FioriGo_v018.exe`；开源版用 fspack/Tk 默认图标 |
 | 系统地址 | 已在 systems.json 中配置真实地址，并按客户分别配置 |
 
 ## 11. 结论
@@ -336,15 +337,15 @@ FioriGo_v017.exe
 ```
 pip install -r requirements-build.txt
 python build.py            # 同时产出 exe 与 NSIS 安装包
-python build.py exe        # 只构建 exe（dist/FioriGo_v017.exe + runtime）
+python build.py exe        # 只构建 exe（dist/FioriGo_v018.exe + runtime）
 python build.py installer  # 只生成安装包（复用已构建的 exe）
 ```
 
 产物：
 
 ```
-dist/FioriGo_v017.exe
-dist/release/FioriGo-0.1.7-py3.12.x-windows-x86_64-slim-setup.exe
+dist/FioriGo_v018.exe
+dist/release/FioriGo-0.1.8-py3.12.x-windows-x86_64-slim-setup.exe
 dist/release/win7-compat-report.txt
 ```
 
@@ -369,4 +370,4 @@ dist/release/win7-compat-report.txt
 - `identities.json`：由程序维护的身份槽位事实来源
 
 升级版本时，除 `config.py` 的版本号外，还需同步更新 `pyproject.toml` 的
-`[project.scripts]` 入口名（决定 exe 文件名，如 `FioriGo_v017`）。
+`[project.scripts]` 入口名（决定 exe 文件名，如 `FioriGo_v018`）。

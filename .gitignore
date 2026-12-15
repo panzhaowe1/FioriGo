@@ -14,7 +14,9 @@ identities.json
 # 用户拖拽排序 / 使用偏好
 layout.json
 
-# ===== 客户 LOGO 品牌资产（如获授权可单独放行）=====
+# ===== 客户 LOGO / 品牌资产（如获授权可单独放行）=====
+# app.ico 是客户图标，不入库；开源构建回退到 fspack/Tk 默认图标
+app.ico
 assets/icons/clients/
 
 # ===== Python 运行 / 构建产物 =====

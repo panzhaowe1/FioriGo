@@ -5,12 +5,12 @@
 
 用法：
     python build.py            # 构建 exe 并生成 NSIS 安装包
-    python build.py exe        # 只构建 exe（dist/FioriGo_v017.exe + runtime）
+    python build.py exe        # 只构建 exe（dist/FioriGo_v018.exe + runtime）
     python build.py installer  # 只生成安装包（复用已构建的 exe）
 
 产物：
-    dist/FioriGo_v017.exe
-    dist/release/FioriGo-0.1.7-py3.12.x-windows-x86_64-slim-setup.exe
+    dist/FioriGo_v018.exe
+    dist/release/FioriGo-0.1.8-py3.12.x-windows-x86_64-slim-setup.exe
     dist/release/win7-compat-report.txt
 
 说明：

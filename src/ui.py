@@ -33,6 +33,8 @@ WIN_W = 390
 WIN_H = 280
 PAD = 12
 
+OPEN_CHECK_TIMEOUT = 2.0    # 打开前即时检查的超时：同步执行，短一些避免卡界面
+
 ACCENT = "#2F6FEB"          # 当前环境 / 品牌签名线
 BG = "#FAFBFC"
 STAGE_BG = "#FFFFFF"        # 展示区中心：纯白
@@ -1072,6 +1074,8 @@ class App(tk.Tk):
             entries[0],
         )
         url = self._url_for(env_key) or getattr(chosen, "url", "")
+        # 未检查过就先同步做一次健康检查，断网等红灯场景先提示再决定是否打开
+        self._check_before_open(env_key, url)
         # 方案 A：红灯环境二次确认，用户可取消，也可选择「仍然打开」继续
         if not self._confirm_open_if_red(env_key):
             return
@@ -1082,6 +1086,38 @@ class App(tk.Tk):
         )
         if not ok:
             self._show_error(err)
+
+    def _check_before_open(self, env_key: str, url: str) -> None:
+        """该环境尚无检查结果时，打开前即时检查一次并把结果并入状态显示。
+
+        已有结果时不重复检查（尊重「点刷新才查」）；检查失败不阻断打开。
+        同步执行，超时用 OPEN_CHECK_TIMEOUT（短于手动刷新），避免长时间卡界面。
+        """
+        key = _norm(env_key)
+        if key in self.results or not url:
+            return
+        try:
+            from types import SimpleNamespace
+
+            result = check_one(
+                SimpleNamespace(key=key, url=url), timeout=OPEN_CHECK_TIMEOUT
+            )
+            self.results[key] = result
+            self._last_check_time = time.strftime("%H:%M")
+            # 保留用户当前选中的登录身份，避免重建详情卡后又回到第一个身份
+            saved_identity = (
+                self.identity_var.get() if self.identity_var else None
+            )
+            self._pinned = self._effective_pinned()
+            self._render_pills()
+            self._render_detail()
+            if saved_identity is not None and self.identity_var is not None:
+                try:
+                    self.identity_var.set(saved_identity)
+                except tk.TclError:
+                    pass
+        except Exception:
+            pass
 
     def _confirm_open_if_red(self, env_key: str) -> bool:
         """当前环境健康检查为红灯时弹确认框；返回 False 表示取消打开。
@@ -1108,6 +1144,10 @@ class App(tk.Tk):
             dlg.resizable(False, False)
             dlg.configure(bg=CARD_BG)
             dlg.transient(self)
+            try:
+                dlg.iconbitmap(str(app_icon_path()))
+            except (tk.TclError, OSError):
+                pass
 
             tk.Label(
                 dlg, text=msg, font=FONT_BODY, fg=TEXT, bg=CARD_BG,
