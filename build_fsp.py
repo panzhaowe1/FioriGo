@@ -1,16 +1,19 @@
 # -*- coding: utf-8 -*-
-"""FioriGo 打包脚本（基于 fspack）。
+"""FioriGo 打包脚本 A：fspack（exe + NSIS 安装包，支持 Win7 SP1）。
 
 前置：pip install -r requirements-build.txt
 
 用法：
-    python build.py            # 构建 exe 并生成 NSIS 安装包
-    python build.py exe        # 只构建 exe（dist/FioriGo_v018.exe + runtime）
-    python build.py installer  # 只生成安装包（复用已构建的 exe）
+    python build_fsp.py            # 构建 exe 并生成 NSIS 安装包
+    python build_fsp.py exe        # 只构建 exe（dist/FioriGo_v019.exe + runtime）
+    python build_fsp.py installer  # 只生成安装包（复用已构建的 exe）
+
+与 build_pyinstaller.py 完全独立：本脚本只写 dist/，PyInstaller 脚本只写
+dist_pyinstaller/，互不覆盖。
 
 产物：
-    dist/FioriGo_v018.exe
-    dist/release/FioriGo-0.1.8-py3.12.x-windows-x86_64-slim-setup.exe
+    dist/FioriGo_v019.exe
+    dist/release/FioriGo-0.1.9-py3.12.x-windows-x86_64-slim-setup.exe
     dist/release/win7-compat-report.txt
 
 说明：
@@ -25,11 +28,10 @@ import os
 import shutil
 import subprocess
 import sys
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
+from build_common import ROOT, PY_VERSION, copy_runtime_resources, require_windows
 
-PY_VERSION = "3.12.10"   # fspack 3.12 短版本解析为 3.12.10（最后一个带 Win7 重编译 DLL 的 3.12）；显式锁定避免歧义
+# fspack 3.12 短版本解析为 3.12.10（最后一个带 Win7 重编译 DLL 的 3.12）；显式锁定避免歧义
 TARGET = "windows"
 
 
@@ -120,36 +122,6 @@ def _build_env() -> dict[str, str]:
     return env
 
 
-# 运行时资源：fspack 会把整个项目复制进 dist/src，但 app_dir() 在打包态
-# 指向 exe 所在的 dist/ 根目录。这里把程序真正要读的配置和图标补到根目录，
-# 保证双击 exe 时能加载到系统列表和图标。
-DIST_RUNTIME_FILES = (
-    "systems.json",
-    "clients.json",
-    "identities.json",
-    "layout.json",
-    "app.ico",
-)
-DIST_RUNTIME_DIRS = ("assets",)
-
-
-def _copy_runtime_resources() -> None:
-    dist = ROOT / "dist"
-    if not dist.is_dir():
-        return
-    for name in DIST_RUNTIME_FILES:
-        src = ROOT / name
-        if src.is_file():
-            shutil.copy2(src, dist / name)
-    for name in DIST_RUNTIME_DIRS:
-        src = ROOT / name
-        dst = dist / name
-        if src.is_dir():
-            if dst.exists():
-                shutil.rmtree(dst)
-            shutil.copytree(src, dst)
-
-
 def build_exe() -> int:
     cmd = _fspack() + [
         "b", str(ROOT),
@@ -159,7 +131,7 @@ def build_exe() -> int:
     print("构建 exe:\n", " ".join(cmd), "\n")
     rc = subprocess.run(cmd, cwd=ROOT, check=False, env=_build_env()).returncode
     if rc == 0:
-        _copy_runtime_resources()
+        copy_runtime_resources(ROOT / "dist")
     return rc
 
 
@@ -174,6 +146,7 @@ def build_installer() -> int:
 
 
 def main() -> int:
+    require_windows()
     mode = sys.argv[1].lower() if len(sys.argv) > 1 else "all"
     if mode in ("all", "exe"):
         rc = build_exe()

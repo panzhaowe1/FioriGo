@@ -4,9 +4,9 @@
 |------|------|
 | 产品英文名 | FioriGo |
 | 产品中文名 | 飞驰 |
-| 程序版本 | v0.1.8 |
+| 程序版本 | v0.1.9 |
 | 文档版本 | V1.0 |
-| 文档日期 | 2026-12-15 |
+| 文档日期 | 2026-12-16 |
 | 文档状态 | 已确认 |
 | 版本说明 | 见 [CHANGELOG.md](CHANGELOG.md) |
 | 适用用户 | 需要访问 SAP 公有云多套系统的业务 / 运维 / 开发人员 |
@@ -35,7 +35,8 @@ Google Chrome 打开对应地址，用户在 Chrome 页面内自行输入用户�
 - 电脑配置：面向低配置电脑，尽量轻量
 - 软件形态：exe + runtime 目录（免安装，双击运行）；可选 NSIS 安装包
 - 外部运行时：不依赖本机 Python / WebView2 / CEF；仅以本机已装 Chrome 为前置条件
-- 打包工具：fspack（`fsp b` 出 exe，`fsp p` 出 NSIS 安装包）
+- 打包工具：两套可选——fspack（`build_fsp.py`，支持 Win7 + NSIS 安装包，默认）；
+  PyInstaller（`build_pyinstaller.py`，Win8+，免 DPI 困扰），详见附录 A
 
 ### 2.2 浏览器方案
 
@@ -108,7 +109,7 @@ Google Chrome 打开对应地址，用户在 Chrome 页面内自行输入用户�
 
 ### 4.1 启动流程
 
-1. 用户双击 `FioriGo_v018.exe`
+1. 用户双击 `FioriGo_v019.exe`
 2. 程序启动，不弹出命令行窗口
 3. 检查本机 Chrome 是否安装；未安装则显示错误提示
 4. 显示主界面，各环境状态点为灰色（未检查）
@@ -196,11 +197,11 @@ Google Chrome 打开对应地址，用户在 Chrome 页面内自行输入用户�
 | 时间 | 2026-12-15 22:19:05 |
 | 级别 | INFO / WARN |
 | 用户 | 本机 Windows 用户名 |
-| 版本 | v0.1.8 |
+| 版本 | v0.1.9 |
 | 操作 | 启动程序 / 布局保存 |
 | 结果 | 成功 / 失败 |
 | 耗时 | 0 |
-| 消息 | 启动 v0.1.8 \| 客户 2 \| 环境 6 \| 启动项 6 |
+| 消息 | 启动 v0.1.9 \| 客户 2 \| 环境 6 \| 启动项 6 |
 
 - 禁止记录：SAP 用户名 / 密码、Cookie、Token、Authorization Header、带敏感参数的完整 URL
 
@@ -241,7 +242,7 @@ Google Chrome 打开对应地址，用户在 Chrome 页面内自行输入用户�
 | 浏览器调用 | 本机 Google Chrome |
 | 会话隔离 | Chrome `--user-data-dir`，按 客户×环境×身份 隔离 |
 | 图像处理 | Pillow（随包打入） |
-| 打包 | fspack（exe / NSIS 安装包） |
+| 打包 | fspack（默认，exe / NSIS 安装包）；另可选 PyInstaller（onedir） |
 | 日志 | 本地文件日志（标准库） |
 | 签名 | 当前未配置；支持后续接入代码签名证书 |
 
@@ -251,7 +252,7 @@ Google Chrome 打开对应地址，用户在 Chrome 页面内自行输入用户�
 用户
  │
  ▼
-FioriGo_v018.exe
+FioriGo_v019.exe
  │
  ├─ 配置模块（clients.json / systems.json / layout.json）
  ├─ Chrome 检测与启动模块
@@ -312,7 +313,7 @@ FioriGo_v018.exe
 | 健康检查 | 点「刷新」手动检查、仅作诊断、红灯二次确认后可打开 |
 | 日志保留 | 按日分文件，保留 90 天，单文件 10MB 滚动，不自动上传 |
 | Chrome 保存密码 | 不干预 Chrome 自带保存密码提示，由用户自行决定 |
-| 应用名称与图标 | 飞驰 FioriGo；exe 名 `FioriGo_v018.exe`；开源版用 fspack/Tk 默认图标 |
+| 应用名称与图标 | 飞驰 FioriGo；exe 名 `FioriGo_v019.exe`；开源版用 fspack/Tk 默认图标 |
 | 系统地址 | 已在 systems.json 中配置真实地址，并按客户分别配置 |
 
 ## 11. 结论
@@ -327,25 +328,35 @@ FioriGo_v018.exe
 
 ---
 
-## 附录 A：打包发布（fspack）
+## 附录 A：打包发布（两套脚本，互不干扰）
 
-本项目使用 fspack 打包（不再使用 PyInstaller）。fspack 原生支持 Win7 SP1 及以上，
-并自动向 exe 嵌入 PE 版本信息、application manifest 和图标，降低杀软误报。
+项目提供两套独立打包脚本，按需选用其一，产物写在不同目录、互不影响：
 
-准备与打包：
+| 脚本 | 打包器 | 产物目录 | 系统支持 | 安装包 |
+|------|--------|----------|----------|--------|
+| `build_fsp.py` | fspack | `dist/` | Win7 SP1 及以上 | 生成 NSIS setup.exe |
+| `build_pyinstaller.py` | PyInstaller | `dist_pyinstaller/` | Win8 及以上 | 仅 onedir，无安装包 |
+
+公共版本/路径/资源配置在 `build_common.py`，两套脚本共享，但不互相调用。
+两者都只产出 x86_64、均不签名。
+
+### A.1 fspack 路线（默认，支持 Win7）
+
+fspack 原生支持 Win7 SP1 及以上，自动向 exe 嵌入 PE 版本信息、manifest 和图标，
+并生成 NSIS 安装包（含 UCRT 检测）。
 
 ```
 pip install -r requirements-build.txt
-python build.py            # 同时产出 exe 与 NSIS 安装包
-python build.py exe        # 只构建 exe（dist/FioriGo_v018.exe + runtime）
-python build.py installer  # 只生成安装包（复用已构建的 exe）
+python build_fsp.py            # 同时产出 exe 与 NSIS 安装包
+python build_fsp.py exe        # 只构建 exe（dist/FioriGo_v019.exe + runtime）
+python build_fsp.py installer  # 只生成安装包（复用已构建的 exe）
 ```
 
 产物：
 
 ```
-dist/FioriGo_v018.exe
-dist/release/FioriGo-0.1.8-py3.12.x-windows-x86_64-slim-setup.exe
+dist/FioriGo_v019.exe
+dist/release/FioriGo-0.1.9-py3.12.x-windows-x86_64-slim-setup.exe
 dist/release/win7-compat-report.txt
 ```
 
@@ -355,8 +366,31 @@ dist/release/win7-compat-report.txt
 - Win7 目标机需已安装 UCRT（KB2999226）；NSIS 安装包启动时检测并提示，Win10/11 自带
 - 未配置代码签名证书，故不签名；若仍被拦截，可提交杀软白名单，或配置
   `[tool.fspack]` 的 `sign-exe-certificate` / `sign-exe-password` 后签名
-- 打包前请确认 `clients.json` / `systems.json` 中为客户真实地址；两文件随包分发，
-  用户可在 exe 同目录直接编辑
+- 构建时已把 `clients.json` / `systems.json` 等随包复制到 exe 同目录，用户可直接编辑
+
+### A.2 PyInstaller 路线（Win8+，免 DPI 困扰）
+
+PyInstaller 打包的 exe 不声明 DPI 感知，界面由 Windows 整体缩放，不受
+125%/150% 显示比例影响；但 PyInstaller 6.x + Python 3.12 不支持 Win7。
+
+```
+pip install -r requirements-build-pyinstaller.txt
+python build_pyinstaller.py          # 构建 onedir 程序
+python build_pyinstaller.py clean    # 清理旧产物与缓存
+```
+
+产物（与 fspack 的 `dist/` 完全隔离）：
+
+```
+dist_pyinstaller/FioriGo_v019.exe
+dist_pyinstaller/_internal/...
+```
+
+要点：
+
+- 此路线不生成 NSIS 安装包；分发时打包整个 `dist_pyinstaller/` 目录
+- 目标机需 Win8 及以上；同样无需本机 Python
+- 两套脚本可同时存在于工作区，产物目录不同，切换打包方式不需清理另一套
 
 ## 附录 B：配置文件说明
 
@@ -370,4 +404,4 @@ dist/release/win7-compat-report.txt
 - `identities.json`：由程序维护的身份槽位事实来源
 
 升级版本时，除 `config.py` 的版本号外，还需同步更新 `pyproject.toml` 的
-`[project.scripts]` 入口名（决定 exe 文件名，如 `FioriGo_v018`）。
+`[project.scripts]` 入口名（决定 exe 文件名，如 `FioriGo_v019`）。

@@ -3,6 +3,16 @@
 本文件记录每个版本的变更。程序版本以 `src/config.py` 的 `APP_VERSION` 为准，
 exe 文件名由 `pyproject.toml` 的 `[project.scripts]` 入口名决定。
 
+## v0.1.9（2026-12-16）
+
+- 打包脚本拆为两套、互不干扰：`build_fsp.py`（fspack，exe + NSIS，支持 Win7）
+  与 `build_pyinstaller.py`（PyInstaller onedir，Win8+，免 DPI 缩放困扰）；
+  公共配置抽到 `build_common.py`。产物分别写入 `dist/` 与 `dist_pyinstaller/`。
+- 新增 `requirements-build-pyinstaller.txt`，两套构建依赖彼此独立。
+- 修复高 DPI（125%/150%）下界面字号被放大、布局错乱：锁定 Tk scaling 到
+  96 DPI 基准，内容区在任何系统缩放下保持设计尺寸。
+- 版本升级到 v0.1.9，exe 名 `FioriGo_v019.exe`。
+
 ## v0.1.8（2026-12-15）
 
 - 开源合规：`app.ico`（客户品牌图标）从版本库移除并加入 `.gitignore`；
