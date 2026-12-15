@@ -10,6 +10,10 @@ import json
 import sys
 from pathlib import Path
 
+# fspack 只按入口脚本自身的 import 推断 AppType；显式导入 tkinter 让打包
+# loader 识别为 GUI 并以 -mwindows 子系统链接，避免运行时弹出黑色控制台窗口。
+import tkinter  # noqa: F401
+
 # fspack 打包后，入口由 runpy 从 dist/src/src/main.py 加载，而生成的 wrapper
 # 只把 dist/src 放进 sys.path；这里显式把本文件所在的 src/ 放到最前，保证
 # config / chrome / logger / ui 这些平铺导入在打包环境里也能解析。
