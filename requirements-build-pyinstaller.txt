@@ -1,3 +1,5 @@
-# Build-time only：PyInstaller 打包路线（build_pyinstaller.py）
-# 与 requirements-build.txt（fspack 路线）二选一安装，互不干扰。
+# Build-time only: PyInstaller path (build_pyinstaller.py).
+# Use either this or requirements-build.txt (fspack path), not both.
+# Keep this file ASCII-only: pip on Windows decodes requirements with the
+# system locale (GBK on Chinese Windows) and fails on non-ASCII comments.
 pyinstaller>=6.0,<7.0

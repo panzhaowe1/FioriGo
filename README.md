@@ -370,8 +370,9 @@ dist/release/win7-compat-report.txt
 
 ### A.2 PyInstaller 路线（Win8+，免 DPI 困扰）
 
-PyInstaller 打包的 exe 不声明 DPI 感知，界面由 Windows 整体缩放，不受
-125%/150% 显示比例影响；但 PyInstaller 6.x + Python 3.12 不支持 Win7。
+PyInstaller 以 `--noconsole` 打包，双击不弹黑色控制台窗口；exe 不声明 DPI
+感知，界面由 Windows 整体缩放，不受 125%/150% 显示比例影响。但 PyInstaller
+6.x + Python 3.12 不支持 Win7。
 
 ```
 pip install -r requirements-build-pyinstaller.txt
@@ -382,8 +383,8 @@ python build_pyinstaller.py clean    # 清理旧产物与缓存
 产物（与 fspack 的 `dist/` 完全隔离）：
 
 ```
-dist_pyinstaller/FioriGo_v019.exe
-dist_pyinstaller/_internal/...
+dist_pyinstaller/FioriGo_v019/FioriGo_v019.exe
+dist_pyinstaller/FioriGo_v019/_internal/...
 ```
 
 要点：
