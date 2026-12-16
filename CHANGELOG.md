@@ -3,6 +3,14 @@
 本文件记录每个版本的变更。程序版本以 `src/config.py` 的 `APP_VERSION` 为准，
 exe 文件名由 `pyproject.toml` 的 `[project.scripts]` 入口名决定。
 
+## v0.1.12（2026-12-16）
+
+- 新增四套窗口主题（小彩蛋）：`classic` / `slate` / `midnight` / `mist`，默认 `slate`
+  （深石墨标题栏 + 左侧产品蓝色块 + 中灰边框），解决纯白窗口在应用中不易分辨的问题。
+- 彩蛋入口：`Ctrl+Alt+Shift+T` 或连点页脚「作者」5 次呼出主题菜单；切换后重启生效。
+- 主题偏好按 Windows 用户保存在 `%LOCALAPPDATA%\FioriGo\theme.json`，不入库、不随程序分发。
+- 版本升级到 v0.1.12，exe 名 `FioriGo_v0112.exe`。
+
 ## v0.1.11（2026-12-16）
 
 - 标题栏补回完整标题「飞驰 FioriGo · SAP系统导航器」。

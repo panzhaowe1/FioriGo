@@ -12,8 +12,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 
-APP_VERSION = "0.1.11"
-VERSION_TAG = "v0111"
+APP_VERSION = "0.1.12"
+VERSION_TAG = "v0112"
 EXE_NAME = f"FioriGo_{VERSION_TAG}"
 PY_VERSION = "3.12.10"
 

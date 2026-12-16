@@ -26,7 +26,16 @@ from urllib.parse import urlsplit
 from config import APP_VERSION, APP_NAME_CN, AUTHOR, app_icon_path, icon_dir
 from health import check_one, HealthResult, STATUS_OK
 from logger import log_dir
+from themes import apply_theme_to, load_theme, save_theme, theme_names
 from PIL import Image, ImageTk
+
+# 主题色默认值（themes.py 会在 App 初始化时覆盖这些模块级常量）
+TITLEBAR_BG = "#FFFFFF"
+TITLEBAR_FG = "#8A94A6"
+TITLEBAR_BTN_FG = "#8A94A6"
+TITLEBAR_ACTIVE = "#F5F6F8"
+BRAND_BLOCK = ""
+CURRENT_THEME = "slate"
 
 # ---------------- 视觉常量 ----------------
 WIN_W = 390
@@ -111,10 +120,11 @@ def _stage_gradient(width: int, height: int) -> ImageTk.PhotoImage:
     strip = Image.new("RGB", (max(1, width), 1))
     px = strip.load()
     edge = tuple(int(STAGE_EDGE[i:i + 2], 16) for i in (1, 3, 5))
+    center = tuple(int(STAGE_BG[i:i + 2], 16) for i in (1, 3, 5))
     for x in range(strip.width):
         d = abs((x + 0.5) / strip.width - 0.5) * 2      # 0 中心 → 1 边缘
         t = d ** 1.6
-        c = tuple(round(255 * (1 - t) + edge[i] * t) for i in range(3))
+        c = tuple(round(center[i] * (1 - t) + edge[i] * t) for i in range(3))
         px[x, 0] = c
     img = strip.resize((strip.width, max(1, height)))
     return ImageTk.PhotoImage(img)
@@ -191,6 +201,8 @@ class App(tk.Tk):
         on_layout_change=None,
     ):
         super().__init__()
+        # 在任何控件创建前应用主题，使下面的颜色常量取到主题值
+        apply_theme_to(sys.modules[__name__], load_theme())
         # fspack loader 的 manifest 声明 PerMonitorV2（DPI-aware），Windows 不做
         # 位图缩放；而本 UI 的窗口/间距全用硬编码像素，字体用 point。若让 Tk 跟随
         # 系统 DPI，字体被放大而像素布局不变 → 150% 下拥挤错乱。锁定到 96 DPI
@@ -258,6 +270,8 @@ class App(tk.Tk):
         self.deiconify()
         # 窗口映射后再裁圆角，否则拿不到有效句柄
         self.after(0, self._apply_round)
+        # 彩蛋：冷门快捷键切换主题（只在本窗口聚焦时生效，不抢全局）
+        self.bind_all("<Control-Alt-Shift-t>", lambda e: self._show_theme_menu())
         # 健康检查改为手动触发：启动与切换环境都不自动发请求，只由「刷新」按钮触发
         self.after(200, self._poll)
 
@@ -265,19 +279,25 @@ class App(tk.Tk):
 
     def _build_titlebar(self) -> None:
         """无系统标题栏后的自绘顶部条：标题 + 最小化 + 关闭，整条可拖动。"""
-        bar = tk.Frame(self, bg=STAGE_BG, height=TITLEBAR_H)
+        bar = tk.Frame(self, bg=TITLEBAR_BG, height=TITLEBAR_H)
         bar.pack(fill="x", side="top")
         bar.pack_propagate(False)
 
+        # 彩蛋主题：非 classic 时左侧显示产品色块作为身份标识
+        if BRAND_BLOCK:
+            brand = tk.Frame(bar, bg=BRAND_BLOCK, width=6)
+            brand.pack(side="left", fill="y")
+            brand.pack_propagate(False)
+
         title = tk.Label(
             bar, text=f"{APP_NAME_CN} FioriGo · SAP系统导航器", font=FONT_TITLE_BAR,
-            bg=STAGE_BG, fg=MUTED,
+            bg=TITLEBAR_BG, fg=TITLEBAR_FG,
         )
-        title.pack(side="left", padx=(14, 0))
+        title.pack(side="left", padx=(10 if BRAND_BLOCK else 14, 0))
 
         btn_cfg = dict(
-            bg=STAGE_BG, fg=MUTED, activebackground=ENV_BAR_BG,
-            activeforeground=TEXT, relief="flat", bd=0, cursor="hand2",
+            bg=TITLEBAR_BG, fg=TITLEBAR_BTN_FG, activebackground=TITLEBAR_ACTIVE,
+            activeforeground=TITLEBAR_FG, relief="flat", bd=0, cursor="hand2",
             font=FONT_TITLE_BAR,
         )
         # side="right" 时先 pack 的排在最右：先关闭(最右)、后最小化(其左)
@@ -314,6 +334,70 @@ class App(tk.Tk):
                 self.after(0, self._apply_round)
         except Exception:
             pass
+
+    # ---------------- 彩蛋：主题切换 ----------------
+
+    def _on_author_click(self, event=None) -> None:
+        """连点「作者」5 次触发主题菜单，2 秒内未完成则重新计数。"""
+        now = time.monotonic()
+        if now - getattr(self, "_author_click_ts", 0) > 2.0:
+            self._author_clicks = 0
+        self._author_click_ts = now
+        self._author_clicks = getattr(self, "_author_clicks", 0) + 1
+        if self._author_clicks >= 5:
+            self._author_clicks = 0
+            self._show_theme_menu()
+
+    def _show_theme_menu(self) -> None:
+        """弹出极简主题选择菜单，选中后写入偏好并提示重启生效。"""
+        menu = tk.Toplevel(self)
+        menu.wm_overrideredirect(True)
+        menu.wm_geometry(f"+{self.winfo_x() + 40}+{self.winfo_y() + 40}")
+        menu.configure(bg=BORDER)
+        frame = tk.Frame(menu, bg=CARD_BG, highlightbackground=BORDER, highlightthickness=1)
+        frame.pack(padx=1, pady=1)
+        tk.Label(
+            frame, text="切换主题（重启生效）", font=FONT_BODY,
+            fg=MUTED, bg=CARD_BG,
+        ).pack(padx=14, pady=(10, 6))
+
+        palette_preview = {
+            "classic": "#FFFFFF", "slate": "#2B3440",
+            "midnight": "#1E2430", "mist": "#F4F6FA",
+        }
+        for name in theme_names():
+            row = tk.Frame(frame, bg=CARD_BG)
+            row.pack(fill="x", padx=8, pady=2)
+            swatch = tk.Label(
+                row, text="  ", bg=palette_preview.get(name, "#FFFFFF"),
+                highlightbackground=BORDER, highlightthickness=1, width=2,
+            )
+            swatch.pack(side="left", padx=(6, 8), pady=4)
+            mark = " ●" if name == CURRENT_THEME else ""
+            btn = tk.Button(
+                row, text=f"{name}{mark}", font=FONT_BODY,
+                bg=CARD_BG, fg=ACCENT if name == CURRENT_THEME else TEXT,
+                activebackground=ENV_BAR_BG, relief="flat", bd=0, cursor="hand2",
+                command=lambda n=name: self._choose_theme(n, menu),
+            )
+            btn.pack(side="left", fill="x", expand=True)
+
+        tk.Label(
+            frame, text="Ctrl+Alt+Shift+T 随时呼出", font=FONT_META,
+            fg=MUTED, bg=CARD_BG,
+        ).pack(padx=14, pady=(6, 10))
+        menu.bind("<Escape>", lambda e: menu.destroy())
+        self._theme_menu = menu
+
+    def _choose_theme(self, name: str, menu: tk.Toplevel) -> None:
+        ok = save_theme(name)
+        menu.destroy()
+        if ok:
+            messagebox.showinfo(
+                "FioriGo", f"主题已切换为 {name}。\n关闭并重新打开程序后生效。"
+            )
+        else:
+            messagebox.showwarning("FioriGo", "无法写入主题偏好，主题未改变。")
 
     def _title_press(self, event) -> None:
         self._drag_origin = (event.x_root, event.y_root, self.winfo_x(), self.winfo_y())
@@ -580,11 +664,20 @@ class App(tk.Tk):
         refresh.pack(side="left", padx=(10, 4), pady=5)
 
         # 版本/作者绝对居中，不随左右按钮宽度变化
+        meta = tk.Frame(self._footer, bg=FOOTER_BG)
+        meta.place(relx=0.5, rely=0.5, anchor="center")
         tk.Label(
-            self._footer,
-            text=f"v{APP_VERSION} 作者：{AUTHOR}",
+            meta, text=f"v{APP_VERSION}",
             font=FONT_META, fg=MUTED, bg=FOOTER_BG,
-        ).place(relx=0.5, rely=0.5, anchor="center")
+        ).pack(side="left")
+        author_lbl = tk.Label(
+            meta, text=f" 作者：{AUTHOR}",
+            font=FONT_META, fg=MUTED, bg=FOOTER_BG, cursor="hand2",
+        )
+        author_lbl.pack(side="left")
+        # 彩蛋：连点「作者」5 次弹出主题选择
+        self._author_clicks = 0
+        author_lbl.bind("<Button-1>", self._on_author_click)
 
         log_btn = self._flat_button(self._footer, "日志", self._open_log_folder)
         log_btn.configure(font=FONT_META)
