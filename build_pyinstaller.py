@@ -12,8 +12,8 @@
 不触碰 fspack 的 dist/，两套产物可共存、互不影响。
 
 产物：
-    onedir  : dist_pyinstaller/FioriGo_v0112/FioriGo_v0112.exe + _internal/
-    onefile : dist_pyinstaller/FioriGo_v0112.exe（单文件）
+    onedir  : dist_pyinstaller/FioriGo_v0113/FioriGo_v0113.exe + _internal/
+    onefile : dist_pyinstaller/FioriGo_v0113.exe（单文件）
 
 说明：
     - 入口 src/main.py 使用平铺导入（from config import ...），用 --paths src

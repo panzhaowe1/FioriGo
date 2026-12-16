@@ -19,8 +19,8 @@ from pathlib import Path
 
 APP_NAME = "FioriGo"
 APP_NAME_CN = "飞驰"
-APP_VERSION = "0.1.12"
-APP_VERSION_TAG = "v0112"
+APP_VERSION = "0.1.13"
+APP_VERSION_TAG = "v0113"
 HEALTH_TIMEOUT = 4.0
 WINDOW_MODE = "maximized"          # normal / maximized / fullscreen / kiosk
 PROFILE_MODE = "isolated"          # shared / isolated；多登录态必须 isolated

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import os
 import queue
+import random
 import subprocess
 import sys
 import threading
@@ -26,37 +27,35 @@ from urllib.parse import urlsplit
 from config import APP_VERSION, APP_NAME_CN, AUTHOR, app_icon_path, icon_dir
 from health import check_one, HealthResult, STATUS_OK
 from logger import log_dir
-from themes import apply_theme_to, load_theme, save_theme, theme_names
 from PIL import Image, ImageTk
 
-# 主题色默认值（themes.py 会在 App 初始化时覆盖这些模块级常量）
-TITLEBAR_BG = "#FFFFFF"
-TITLEBAR_FG = "#8A94A6"
+# ---------------- 视觉常量：唯一「素白」方案 ----------------
+# 不再提供主题切换；颜色固定，保证任何背景下方角窗口边线连续、无深色主题黑边。
+TITLEBAR_BG = "#F7F8FA"
+TITLEBAR_FG = "#6B7686"
 TITLEBAR_BTN_FG = "#8A94A6"
-TITLEBAR_ACTIVE = "#F5F6F8"
-BRAND_BLOCK = ""
-CURRENT_THEME = "slate"
+TITLEBAR_ACTIVE = "#ECEFF3"
 
-# ---------------- 视觉常量 ----------------
 WIN_W = 390
 WIN_H = 280
 PAD = 12
 TITLEBAR_H = 30          # 自绘标题栏高度
-CORNER_RADIUS = 14       # 圆角半径（SetWindowRgn）
+# 不再用 SetWindowRgn 裁圆角：区域裁剪会切断 1px 边框并吃掉原生阴影。
+# 保持方角，由 DWM 负责轻量投影。
 
 OPEN_CHECK_TIMEOUT = 2.0    # 打开前即时检查的超时：同步执行，短一些避免卡界面
 
-ACCENT = "#2F6FEB"          # 当前环境 / 品牌签名线
+ACCENT = "#2F6FEB"          # 产品蓝：只表示「当前」与关灯游戏的亮点
 BG = "#FAFBFC"
 STAGE_BG = "#FFFFFF"        # 展示区中心：纯白
-STAGE_EDGE = "#FAFAFA"      # 展示区边缘：极浅灰，形成中心亮/边缘暗的画廊纵深
-ENV_BAR_BG = "#F5F6F8"      # 环境选择区：灰底控件条
+STAGE_EDGE = "#F7F8FA"      # 展示区边缘：极浅灰，形成中心亮/边缘暗的画廊纵深
+ENV_BAR_BG = "#F2F4F7"      # 环境选择区：灰底控件条
 CARD_BG = "#FFFFFF"         # 详情区
 FOOTER_BG = "#FFFFFF"
-BORDER = "#E5E7EB"
-HAIRLINE = "#E8EBF0"
+BORDER = "#D6DEE7"
+HAIRLINE = "#D5DCE4"
 TEXT = "#1F2933"
-MUTED = "#8A94A6"
+MUTED = "#6B7686"
 
 WARN_BG = "#FEF7E0"
 WARN_FG = "#B06000"
@@ -143,9 +142,9 @@ def _wing_image(width: int, color: str, mirror: bool = False) -> ImageTk.PhotoIm
         t = (x + 1) / w            # 越靠近中心越实
         if mirror:
             t = 1 - t
-        src[x, 1] = (r, g, b, round(28 + 150 * t))
-        src[x, 0] = (r, g, b, round(10 + 45 * t))
-        src[x, 2] = (r, g, b, round(10 + 45 * t))
+        src[x, 1] = (r, g, b, round(20 + 112 * t))
+        src[x, 0] = (r, g, b, round(6 + 24 * t))
+        src[x, 2] = (r, g, b, round(6 + 24 * t))
     return ImageTk.PhotoImage(img)
 
 
@@ -184,6 +183,208 @@ def _safe_url(url: str) -> str:
         return (url or "")[:80]
 
 
+class LightsOutGame(tk.Toplevel):
+    """5 次点击「作者」唤出的 4x4 关灯小游戏。"""
+
+    SIZE = 4
+
+    def __init__(self, master: tk.Tk) -> None:
+        super().__init__(master)
+        self.withdraw()
+        self.resizable(False, False)
+        self.overrideredirect(True)
+        self.attributes("-toolwindow", True)
+        self.configure(bg=BORDER)
+        self._drag_origin = None
+        self._game_best = getattr(master, "_game_best", None)
+        self.board: list[list[int]] = []
+        self.buttons: list[list[tk.Button]] = []
+        self.moves = 0
+        self._build()
+        self.update_idletasks()
+        # 完整覆盖主窗口：位置与尺寸都对齐，不让底层工具窗口露出来。
+        x, y = master.winfo_rootx(), master.winfo_rooty()
+        w, h = max(1, master.winfo_width()), max(1, master.winfo_height())
+        self.wm_geometry(f"{w}x{h}+{x}+{y}")
+        self.deiconify()
+        self.attributes("-topmost", True)
+        self.lift()
+        self._new_game()
+
+    def _build(self) -> None:
+        # 与工具窗口同构：贴顶标题栏 + 1px 外框的主体，远景下像同一个应用的另一页。
+        head = tk.Frame(self, bg=TITLEBAR_BG, height=TITLEBAR_H)
+        head.pack(fill="x", side="top")
+        head.pack_propagate(False)
+        title = tk.Label(
+            head, text="摸摸鱼 · 玩一玩", font=FONT_TITLE_BAR,
+            bg=TITLEBAR_BG, fg=TITLEBAR_FG,
+        )
+        title.pack(side="left", padx=(14, 0))
+        # 标题栏不放关闭按钮：右上角正对工具窗的关闭位置，容易误触退出程序。
+        # 唯一的关闭入口放在页脚右侧，远离工具窗的关闭区。
+        for widget in (head, title):
+            widget.bind("<ButtonPress-1>", self._press)
+            widget.bind("<B1-Motion>", self._drag)
+
+        body = tk.Frame(self, bg=BG)
+        body.pack(fill="both", expand=True, padx=1, pady=(0, 1))
+
+        # 顶部 2px 签名线：颜色跟随工具窗口当前客户，保持同一套视觉签名。
+        sig_color = MUTED
+        master_sig = getattr(self.master, "signature", None)
+        if master_sig is not None and master_sig.winfo_exists():
+            try:
+                sig_color = master_sig.cget("bg")
+            except tk.TclError:
+                pass
+        sig = tk.Frame(body, bg=sig_color, height=2)
+        sig.pack(fill="x", side="top")
+        sig.pack_propagate(False)
+
+        # 不设展示区：任何「摸鱼」字样都会暴露偷感，大号占位也浪费空间。
+        # 签名线之下直接进入灰底玩法条，整体更像工具窗口的一页。
+
+        # 玩法说明放在灰底控件条，与标题拉开层级，不再挤成一行。
+        band = tk.Frame(body, bg=ENV_BAR_BG, height=30)
+        band.pack(fill="x", padx=PAD, pady=(4, 4))
+        band.pack_propagate(False)
+        tk.Label(
+            band, text="●", font=DOT_FONT, fg=ACCENT, bg=ENV_BAR_BG,
+        ).pack(side="left", padx=(10, 4))
+        tk.Label(
+            band, text="玩法", font=FONT_PILL, fg=TEXT, bg=ENV_BAR_BG,
+        ).pack(side="left")
+        tk.Label(
+            band, text="  点击圆点翻转自身与上下左右 · 全部熄灭即通关",
+            font=FONT_FOOTER, fg=MUTED, bg=ENV_BAR_BG,
+        ).pack(side="left")
+
+        # 页脚与工具窗口同构：左「新一局」/ 中成绩 / 右「关闭」；这里是唯一的关闭入口。
+        footer = tk.Frame(body, bg=FOOTER_BG, height=32)
+        footer.pack(side="bottom", fill="x")
+        footer.pack_propagate(False)
+        tk.Frame(footer, bg=HAIRLINE, height=1).pack(fill="x", side="top")
+        tk.Button(
+            footer, text="↻ 新一局", font=FONT_META,
+            bg=FOOTER_BG, fg=MUTED, activebackground=ENV_BAR_BG,
+            activeforeground=TEXT, relief="flat", bd=0, cursor="hand2",
+            command=self._new_game,
+        ).pack(side="left", padx=(10, 4), pady=5)
+        self.status = tk.StringVar()
+        meta = tk.Frame(footer, bg=FOOTER_BG)
+        meta.place(relx=0.5, rely=0.5, anchor="center")
+        tk.Label(
+            meta, textvariable=self.status, font=FONT_META,
+            fg=MUTED, bg=FOOTER_BG,
+        ).pack(side="left")
+        tk.Button(
+            footer, text="关闭", font=FONT_META,
+            bg=FOOTER_BG, fg=MUTED, activebackground=ENV_BAR_BG,
+            activeforeground=TEXT, relief="flat", bd=0, cursor="hand2",
+            command=self.destroy,
+        ).pack(side="right", padx=(4, 10), pady=5)
+
+        # 网格铺满剩余白卡；点数随窗口高度自适应，窗口再大也不会空成一片。
+        grid_area = tk.Frame(body, bg=CARD_BG)
+        grid_area.pack(fill="both", expand=True, padx=PAD, pady=(4, 6))
+        chrome_h = TITLEBAR_H + 2 + (30 + 8) + 32 + 3
+        avail = max(60, self.master.winfo_height() - chrome_h)
+        gap = 8
+        cell = (avail - 3 * gap) // 4
+        if cell < 18:
+            gap = 4
+            cell = (avail - 3 * gap) // 4
+        cell = max(14, min(38, cell))
+        span = cell + gap
+        dot_font = max(11, cell - 16)
+        for r in range(self.SIZE):
+            row: list[tk.Button] = []
+            for c in range(self.SIZE):
+                btn = tk.Button(
+                    grid_area, text="●", font=("Microsoft YaHei UI", dot_font),
+                    bg=CARD_BG, fg="#E3E8EE",
+                    activebackground=ENV_BAR_BG, activeforeground=ACCENT,
+                    relief="flat", bd=0, highlightthickness=0, cursor="hand2",
+                    command=lambda rr=r, cc=c: self._toggle(rr, cc),
+                )
+                btn.place(
+                    relx=0.5, x=(c - 1.5) * span,
+                    rely=(r + 0.5) / self.SIZE, anchor="center",
+                    width=cell, height=cell,
+                )
+                row.append(btn)
+            self.buttons.append(row)
+
+        self.bind("<Escape>", lambda e: self.destroy())
+        self.protocol("WM_DELETE_WINDOW", self.destroy)
+
+    def _press(self, event) -> None:
+        self._drag_origin = (event.x_root, event.y_root, self.winfo_x(), self.winfo_y())
+
+    def _drag(self, event) -> None:
+        if not self._drag_origin:
+            return
+        dx = event.x_root - self._drag_origin[0]
+        dy = event.y_root - self._drag_origin[1]
+        self.geometry(f"+{self._drag_origin[2] + dx}+{self._drag_origin[3] + dy}")
+
+    def _flip(self, r: int, c: int) -> None:
+        for rr, cc in ((r, c), (r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1)):
+            if 0 <= rr < self.SIZE and 0 <= cc < self.SIZE:
+                self.board[rr][cc] ^= 1
+
+    def _render(self) -> None:
+        for r, row in enumerate(self.board):
+            for c, on in enumerate(row):
+                self.buttons[r][c].configure(
+                    fg=ACCENT if on else "#E3E8EE",
+                    activeforeground=ACCENT if on else "#C7D0DA",
+                )
+
+    def _toggle(self, r: int, c: int) -> None:
+        self._flip(r, c)
+        self.moves += 1
+        self._render()
+        if not any(any(row) for row in self.board):
+            text = f"全灭！用了 {self.moves} 步"
+            if self._game_best is None or self.moves < self._game_best:
+                self._game_best = self.moves
+                self.master._game_best = self.moves
+                text += " · 新纪录"
+            self.status.set(text)
+            for row in self.buttons:
+                for btn in row:
+                    btn.configure(state="disabled")
+
+    def _new_game(self) -> None:
+        self.board = [[0 for _ in range(self.SIZE)] for _ in range(self.SIZE)]
+        for _ in range(14):
+            self._flip(random.randrange(self.SIZE), random.randrange(self.SIZE))
+        if not any(any(row) for row in self.board):
+            self._flip(0, 0)
+        self.moves = 0
+        for row in self.buttons:
+            for btn in row:
+                btn.configure(state="normal")
+        best = self._game_best if self._game_best is not None else "—"
+        self.status.set(f"步数 0 · 最佳 {best}")
+        self._render()
+
+    def destroy(self) -> None:
+        master = self.master
+        try:
+            if getattr(master, "_game", None) is self:
+                master._game = None
+        finally:
+            super().destroy()
+            try:
+                master.lift()
+                master.focus_force()
+            except Exception:
+                pass
+
+
 class App(tk.Tk):
     def __init__(
         self,
@@ -201,8 +402,6 @@ class App(tk.Tk):
         on_layout_change=None,
     ):
         super().__init__()
-        # 在任何控件创建前应用主题，使下面的颜色常量取到主题值
-        apply_theme_to(sys.modules[__name__], load_theme())
         # fspack loader 的 manifest 声明 PerMonitorV2（DPI-aware），Windows 不做
         # 位图缩放；而本 UI 的窗口/间距全用硬编码像素，字体用 point。若让 Tk 跟随
         # 系统 DPI，字体被放大而像素布局不变 → 150% 下拥挤错乱。锁定到 96 DPI
@@ -215,8 +414,8 @@ class App(tk.Tk):
         self.title(f"{APP_NAME_CN} FioriGo · SAP系统导航器")
         self.geometry(f"{WIN_W}x{WIN_H}")
         self.resizable(False, False)
-        self.configure(bg=BG)
-        # 无系统标题栏：自绘圆角窗口（顶部条负责拖动/关闭，四角用 SetWindowRgn 裁圆）。
+        self.configure(bg=BORDER)  # 1px 外边框；主体另用 BG 底色，避免框中框
+        # 无系统标题栏：自绘标题栏 + 连续 1px 边框；保持方角，避免裁剪断线。
         self.overrideredirect(True)
         try:
             self.iconbitmap(str(app_icon_path()))
@@ -248,6 +447,8 @@ class App(tk.Tk):
         self._menu_drag: dict[str, Any] | None = None
         self._more_button_y: int | None = None
         self._more_menu: tk.Toplevel | None = None
+        self._game: LightsOutGame | None = None
+        self._game_best: int | None = None
         self._url_tip: tk.Toplevel | None = None
         self._hint_tip: tk.Toplevel | None = None
         self.signature: tk.Frame | None = None
@@ -268,10 +469,8 @@ class App(tk.Tk):
         self._center()
         self.update_idletasks()
         self.deiconify()
-        # 窗口映射后再裁圆角，否则拿不到有效句柄
-        self.after(0, self._apply_round)
-        # 彩蛋：冷门快捷键切换主题（只在本窗口聚焦时生效，不抢全局）
-        self.bind_all("<Control-Alt-Shift-t>", lambda e: self._show_theme_menu())
+        # 窗口映射后再设置原生样式，否则拿不到有效句柄
+        self.after(0, self._apply_window_style)
         # 健康检查改为手动触发：启动与切换环境都不自动发请求，只由「刷新」按钮触发
         self.after(200, self._poll)
 
@@ -283,17 +482,11 @@ class App(tk.Tk):
         bar.pack(fill="x", side="top")
         bar.pack_propagate(False)
 
-        # 彩蛋主题：非 classic 时左侧显示产品色块作为身份标识
-        if BRAND_BLOCK:
-            brand = tk.Frame(bar, bg=BRAND_BLOCK, width=6)
-            brand.pack(side="left", fill="y")
-            brand.pack_propagate(False)
-
         title = tk.Label(
             bar, text=f"{APP_NAME_CN} FioriGo · SAP系统导航器", font=FONT_TITLE_BAR,
             bg=TITLEBAR_BG, fg=TITLEBAR_FG,
         )
-        title.pack(side="left", padx=(10 if BRAND_BLOCK else 14, 0))
+        title.pack(side="left", padx=(14, 0))
 
         btn_cfg = dict(
             bg=TITLEBAR_BG, fg=TITLEBAR_BTN_FG, activebackground=TITLEBAR_ACTIVE,
@@ -301,7 +494,7 @@ class App(tk.Tk):
             font=FONT_TITLE_BAR,
         )
         # side="right" 时先 pack 的排在最右：先关闭(最右)、后最小化(其左)
-        close = tk.Button(bar, text="✕", width=2, command=self.destroy, **btn_cfg)
+        close = tk.Button(bar, text="✕", width=2, command=self._request_close, **btn_cfg)
         close.pack(side="right", padx=(0, 6))
         minus = tk.Button(bar, text="─", width=2, command=self._minimize, **btn_cfg)
         minus.pack(side="right", padx=(0, 2))
@@ -314,7 +507,7 @@ class App(tk.Tk):
 
     def _minimize(self) -> None:
         """最小化无标题栏窗口：overrideredirect 的窗口默认不在任务栏，
-        先临时关掉该属性让它出现在任务栏并最小化，恢复后再套回圆角无边框。"""
+        先临时关掉该属性让它出现在任务栏并最小化，恢复后再套回无边框。"""
         if sys.platform != "win32":
             self.iconify()
             return
@@ -331,14 +524,14 @@ class App(tk.Tk):
                 self.after(100, self._wait_restore)
             else:
                 self.overrideredirect(True)
-                self.after(0, self._apply_round)
+                self.after(0, self._apply_window_style)
         except Exception:
             pass
 
-    # ---------------- 彩蛋：主题切换 ----------------
+    # ---------------- 彩蛋：关灯小游戏 ----------------
 
     def _on_author_click(self, event=None) -> None:
-        """连点「作者」5 次触发主题菜单，2 秒内未完成则重新计数。"""
+        """连点「作者」5 次打开关灯游戏，2 秒内未完成则重新计数。"""
         now = time.monotonic()
         if now - getattr(self, "_author_click_ts", 0) > 2.0:
             self._author_clicks = 0
@@ -346,58 +539,22 @@ class App(tk.Tk):
         self._author_clicks = getattr(self, "_author_clicks", 0) + 1
         if self._author_clicks >= 5:
             self._author_clicks = 0
-            self._show_theme_menu()
+            self._open_game()
 
-    def _show_theme_menu(self) -> None:
-        """弹出极简主题选择菜单，选中后写入偏好并提示重启生效。"""
-        menu = tk.Toplevel(self)
-        menu.wm_overrideredirect(True)
-        menu.wm_geometry(f"+{self.winfo_x() + 40}+{self.winfo_y() + 40}")
-        menu.configure(bg=BORDER)
-        frame = tk.Frame(menu, bg=CARD_BG, highlightbackground=BORDER, highlightthickness=1)
-        frame.pack(padx=1, pady=1)
-        tk.Label(
-            frame, text="切换主题（重启生效）", font=FONT_BODY,
-            fg=MUTED, bg=CARD_BG,
-        ).pack(padx=14, pady=(10, 6))
+    def _open_game(self) -> None:
+        game = getattr(self, "_game", None)
+        if game is not None and game.winfo_exists():
+            game.lift()
+            return
+        self._game = LightsOutGame(self)
 
-        palette_preview = {
-            "classic": "#FFFFFF", "slate": "#2B3440",
-            "midnight": "#1E2430", "mist": "#F4F6FA",
-        }
-        for name in theme_names():
-            row = tk.Frame(frame, bg=CARD_BG)
-            row.pack(fill="x", padx=8, pady=2)
-            swatch = tk.Label(
-                row, text="  ", bg=palette_preview.get(name, "#FFFFFF"),
-                highlightbackground=BORDER, highlightthickness=1, width=2,
-            )
-            swatch.pack(side="left", padx=(6, 8), pady=4)
-            mark = " ●" if name == CURRENT_THEME else ""
-            btn = tk.Button(
-                row, text=f"{name}{mark}", font=FONT_BODY,
-                bg=CARD_BG, fg=ACCENT if name == CURRENT_THEME else TEXT,
-                activebackground=ENV_BAR_BG, relief="flat", bd=0, cursor="hand2",
-                command=lambda n=name: self._choose_theme(n, menu),
-            )
-            btn.pack(side="left", fill="x", expand=True)
-
-        tk.Label(
-            frame, text="Ctrl+Alt+Shift+T 随时呼出", font=FONT_META,
-            fg=MUTED, bg=CARD_BG,
-        ).pack(padx=14, pady=(6, 10))
-        menu.bind("<Escape>", lambda e: menu.destroy())
-        self._theme_menu = menu
-
-    def _choose_theme(self, name: str, menu: tk.Toplevel) -> None:
-        ok = save_theme(name)
-        menu.destroy()
-        if ok:
-            messagebox.showinfo(
-                "FioriGo", f"主题已切换为 {name}。\n关闭并重新打开程序后生效。"
-            )
-        else:
-            messagebox.showwarning("FioriGo", "无法写入主题偏好，主题未改变。")
+    def _request_close(self) -> None:
+        """游戏覆盖工具窗时，先关游戏回到工具窗，避免误触直接退出程序。"""
+        game = getattr(self, "_game", None)
+        if game is not None and game.winfo_exists():
+            game.destroy()
+            return
+        self.destroy()
 
     def _title_press(self, event) -> None:
         self._drag_origin = (event.x_root, event.y_root, self.winfo_x(), self.winfo_y())
@@ -409,8 +566,12 @@ class App(tk.Tk):
         dy = event.y_root - self._drag_origin[1]
         self.geometry(f"+{self._drag_origin[2] + dx}+{self._drag_origin[3] + dy}")
 
-    def _apply_round(self) -> None:
-        """用 Windows SetWindowRgn 把窗口裁成圆角；失败则保持方角（不影响功能）。"""
+    def _apply_window_style(self) -> None:
+        """方角无边框窗口：任务栏可见 + 原生 DWM 投影，不裁剪区域。
+
+        区域裁剪会切断 1px 边框、吃掉系统阴影，并在深色背景上形成黑块；
+        这里只设置窗口样式，阴影交给 DWM 按背景正确合成。
+        """
         if sys.platform != "win32":
             return
         try:
@@ -418,21 +579,34 @@ class App(tk.Tk):
 
             user32 = ctypes.windll.user32
             hwnd = user32.GetParent(self.winfo_id()) or self.winfo_id()
-            w, h = self.winfo_width(), self.winfo_height()
-            if w <= 0 or h <= 0:
-                return
-            r = CORNER_RADIUS
-            region = ctypes.windll.gdi32.CreateRoundRectRgn(0, 0, w + 1, h + 1, r, r)
-            user32.SetWindowRgn(hwnd, region, True)
-            # 无标题栏窗口默认不进任务栏；加 WS_EX_APPWINDOW 让它显示，
-            # 这样最小化后用户能从任务栏点回来（配合 _minimize）。
-            get_long = user32.GetWindowLongPtrW
-            set_long = user32.SetWindowLongPtrW
-            get_long.restype = ctypes.c_longlong
-            set_long.restype = ctypes.c_longlong
-            ex_style = get_long(hwnd, -20)  # GWL_EXSTYLE
-            if not (ex_style & 0x00040000):  # WS_EX_APPWINDOW
-                set_long(hwnd, -20, ex_style | 0x00040000)
+            handle = ctypes.c_void_p(hwnd)
+
+            get_window_long = user32.GetWindowLongPtrW
+            set_window_long = user32.SetWindowLongPtrW
+            get_window_long.argtypes = [ctypes.c_void_p, ctypes.c_int]
+            get_window_long.restype = ctypes.c_longlong
+            set_window_long.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_longlong]
+            set_window_long.restype = ctypes.c_longlong
+
+            # WS_EX_APPWINDOW：无边框窗口也进任务栏，最小化后可点回。
+            ex_style = get_window_long(handle, -20)
+            if not (ex_style & 0x00040000):
+                set_window_long(handle, -20, ex_style | 0x00040000)
+
+            # CS_DROPSHADOW：原生轻量投影。设窗口类，且不能再配 SetWindowRgn。
+            get_class_long = getattr(user32, "GetClassLongPtrW", user32.GetClassLongW)
+            set_class_long = getattr(user32, "SetClassLongPtrW", user32.SetClassLongW)
+            get_class_long.argtypes = [ctypes.c_void_p, ctypes.c_int]
+            get_class_long.restype = ctypes.c_ulonglong
+            set_class_long.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_ulonglong]
+            set_class_long.restype = ctypes.c_ulonglong
+            class_style = get_class_long(handle, -26)  # GCL_STYLE
+            if not (class_style & 0x00020000):  # CS_DROPSHADOW
+                set_class_long(handle, -26, class_style | 0x00020000)
+                user32.SetWindowPos(
+                    handle, None, 0, 0, 0, 0,
+                    0x0001 | 0x0002 | 0x0020,  # NOSIZE | NOMOVE | FRAMECHANGED
+                )
         except Exception:
             pass
 
@@ -573,11 +747,11 @@ class App(tk.Tk):
 
     # ---------------- UI ----------------
     def _build_ui(self) -> None:
-        # 自绘标题栏：无系统标题栏后负责拖动/最小化/关闭（圆润外观的一部分）
+        # 自绘标题栏：无系统标题栏后负责拖动/最小化/关闭
         self._build_titlebar()
 
-        # 圆角内容容器：外圈 1px 边框色，内部才是原 UI；整体被 SetWindowRgn 裁成圆角
-        self._body = tk.Frame(self, bg=BORDER)
+        # 内容容器：1px 外边框由根窗口提供；方角保证边线连续，不会被裁剪断开
+        self._body = tk.Frame(self, bg=BG)
         self._body.pack(fill="both", expand=True, padx=1, pady=(0, 1))
 
         # 顶部 2px 品牌签名线：唯一允许出现客户品牌色的地方
@@ -597,7 +771,7 @@ class App(tk.Tk):
         brand = tk.Frame(header, bg=STAGE_BG)
         brand.place(relx=0.5, rely=0.5, anchor="center")
 
-        accent_line = "#C9B896"          # 中性浅金：百搭，不与任何客户品牌色冲突
+        accent_line = "#D8CBB3"          # 更浅的中性金：调淡但保留 1px 清晰核心
         wing_len = 40
         self._wing_left_img = _wing_image(wing_len, accent_line)
         self._wing_right_img = _wing_image(wing_len, accent_line, mirror=True)
@@ -640,9 +814,7 @@ class App(tk.Tk):
         self.pill_bar.pack_propagate(False)
 
         # 详情区：白底内容卡
-        self.detail = tk.Frame(
-            self._body, bg=CARD_BG, highlightbackground=BORDER, highlightthickness=1
-        )
+        self.detail = tk.Frame(self._body, bg=CARD_BG)
         self.detail.pack(fill="x", padx=PAD, pady=(4, 6))
 
         # 异常横幅：仅异常时 pack
@@ -675,7 +847,7 @@ class App(tk.Tk):
             font=FONT_META, fg=MUTED, bg=FOOTER_BG, cursor="hand2",
         )
         author_lbl.pack(side="left")
-        # 彩蛋：连点「作者」5 次弹出主题选择
+        # 彩蛋：连点「作者」5 次打开 4×4 关灯游戏
         self._author_clicks = 0
         author_lbl.bind("<Button-1>", self._on_author_click)
 
@@ -1479,10 +1651,11 @@ class App(tk.Tk):
         h = max(200, self.winfo_reqheight())
         x, y = self.winfo_x(), self.winfo_y()
         self.geometry(f"{WIN_W}x{h}+{x}+{y}")
-        self.after(0, self._apply_round)
+        self.after(0, self._apply_window_style)
 
     def _center(self) -> None:
         self.update_idletasks()
         w, h = self.winfo_width(), self.winfo_height()
         sw, sh = self.winfo_screenwidth(), self.winfo_screenheight()
-        self.geometry(f"+{(sw - w) // 2}+{(sh - h) // 2}")
+        x, y = (sw - w) // 2, (sh - h) // 2
+        self.geometry(f"+{x}+{y}")

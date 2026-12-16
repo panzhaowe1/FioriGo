@@ -17,13 +17,12 @@ FioriGo 只做两件事——**聚合系统入口**、**启动本机浏览器**�
 - **拖拽排序**：常用环境置顶，顺序按客户保存；无检查结果的卡片点击时会先即时检查一次。
 - **零运行时依赖**：目标机无需 Python / WebView2 / CEF，仅依赖本机已安装的 Google Chrome。
 - **两套打包路线**：`build_fsp.py`（fspack，支持 Win7 SP1，产出 NSIS 安装包）/ `build_pyinstaller.py`（PyInstaller，onedir 或 onefile，Win8+）。
-- **克制的设计**：无系统标题栏的圆角窗口、自绘顶部条、1px 柔和边框；无后台驻留、无自动更新、无数据上传。
-- **主题彩蛋**：四套窗口主题（`classic`/`slate`/`midnight`/`mist`，默认 `slate`）。`Ctrl+Alt+Shift+T`
-  或连点页脚「作者」5 次呼出切换菜单，重启生效；偏好按用户存在本机，不随程序分发。
+- **克制的设计**：无系统标题栏的方角窗口、自绘顶部条、连续 1px 边框、原生轻量投影；无后台驻留、无自动更新、无数据上传。
+- **小游戏彩蛋**：连点页脚「作者」5 次打开 4×4「关灯」游戏；窗口与工具窗口同构（同款标题栏、2px 签名线、灰底玩法条与页脚），标题／玩法／成绩分层呈现，不出现「摸鱼中」等暴露字样，保留低调的偷感。标题栏不放关闭按钮，唯一关闭入口在右下角页脚，关闭游戏只回到工具窗而不会误退出程序。挑战最少步数，成绩只记本次运行，不写文件。没有主题切换，也没有隐藏快捷键。
 
 ## 快速开始
 
-**终端用户**：双击发行包中的 `FioriGo_v0112.exe` → 在环境列表点击目标环境即可。
+**终端用户**：双击发行包中的 `FioriGo_v0113.exe` → 在环境列表点击目标环境即可。
 免安装版需保证 `systems.json` / `clients.json` 等配置与 exe 同目录；安装包版直接双击安装。
 
 **开发者**：
@@ -54,7 +53,7 @@ python build_pyinstaller.py onefile   # PyInstaller 单文件 exe
 |------|------|
 | 产品英文名 | FioriGo |
 | 产品中文名 | 飞驰 |
-| 程序版本 | v0.1.12 |
+| 程序版本 | v0.1.13 |
 | 文档版本 | V1.0 |
 | 文档日期 | 2026-12-16 |
 | 文档状态 | 已确认 |
@@ -160,7 +159,7 @@ Google Chrome 打开对应地址，用户在 Chrome 页面内自行输入用户�
 
 ### 4.1 启动流程
 
-1. 用户双击 `FioriGo_v0112.exe`
+1. 用户双击 `FioriGo_v0113.exe`
 2. 程序启动，不弹出命令行窗口
 3. 检查本机 Chrome 是否安装；未安装则显示错误提示
 4. 显示主界面，各环境状态点为灰色（未检查）
@@ -248,11 +247,11 @@ Google Chrome 打开对应地址，用户在 Chrome 页面内自行输入用户�
 | 时间 | 2026-12-15 22:19:05 |
 | 级别 | INFO / WARN |
 | 用户 | 本机 Windows 用户名 |
-| 版本 | v0.1.12 |
+| 版本 | v0.1.13 |
 | 操作 | 启动程序 / 布局保存 |
 | 结果 | 成功 / 失败 |
 | 耗时 | 0 |
-| 消息 | 启动 v0.1.12 \| 客户 2 \| 环境 6 \| 启动项 6 |
+| 消息 | 启动 v0.1.13 \| 客户 2 \| 环境 6 \| 启动项 6 |
 
 - 禁止记录：SAP 用户名 / 密码、Cookie、Token、Authorization Header、带敏感参数的完整 URL
 
@@ -303,7 +302,7 @@ Google Chrome 打开对应地址，用户在 Chrome 页面内自行输入用户�
 用户
  │
  ▼
-FioriGo_v0112.exe
+FioriGo_v0113.exe
  │
  ├─ 配置模块（clients.json / systems.json / layout.json）
  ├─ Chrome 检测与启动模块
@@ -364,7 +363,7 @@ FioriGo_v0112.exe
 | 健康检查 | 点「刷新」手动检查、仅作诊断、红灯二次确认后可打开 |
 | 日志保留 | 按日分文件，保留 90 天，单文件 10MB 滚动，不自动上传 |
 | Chrome 保存密码 | 不干预 Chrome 自带保存密码提示，由用户自行决定 |
-| 应用名称与图标 | 飞驰 FioriGo；exe 名 `FioriGo_v0112.exe`；开源版用 fspack/Tk 默认图标 |
+| 应用名称与图标 | 飞驰 FioriGo；exe 名 `FioriGo_v0113.exe`；开源版用 fspack/Tk 默认图标 |
 | 系统地址 | 通过 systems.json 配置，可按客户分别定制；该含地址文件不入库 |
 
 ## 11. 结论
@@ -399,15 +398,15 @@ fspack 原生支持 Win7 SP1 及以上，自动向 exe 嵌入 PE 版本信息、
 ```
 pip install -r requirements-build.txt
 python build_fsp.py            # 同时产出 exe 与 NSIS 安装包
-python build_fsp.py exe        # 只构建 exe（dist/FioriGo_v0112.exe + runtime）
+python build_fsp.py exe        # 只构建 exe（dist/FioriGo_v0113.exe + runtime）
 python build_fsp.py installer  # 只生成安装包（复用已构建的 exe）
 ```
 
 产物：
 
 ```
-dist/FioriGo_v0112.exe
-dist/release/FioriGo-0.1.12-py3.12.x-windows-x86_64-slim-setup.exe
+dist/FioriGo_v0113.exe
+dist/release/FioriGo-0.1.13-py3.12.x-windows-x86_64-slim-setup.exe
 dist/release/win7-compat-report.txt
 ```
 
@@ -434,8 +433,8 @@ python build_pyinstaller.py clean    # 清理旧产物与缓存
 产物（与 fspack 的 `dist/` 完全隔离）：
 
 ```
-dist_pyinstaller/FioriGo_v0112/FioriGo_v0112.exe
-dist_pyinstaller/FioriGo_v0112/_internal/...
+dist_pyinstaller/FioriGo_v0113/FioriGo_v0113.exe
+dist_pyinstaller/FioriGo_v0113/_internal/...
 ```
 
 要点：
@@ -456,4 +455,4 @@ dist_pyinstaller/FioriGo_v0112/_internal/...
 - `identities.json`：由程序维护的身份槽位事实来源
 
 升级版本时，除 `config.py` 的版本号外，还需同步更新 `pyproject.toml` 的
-`[project.scripts]` 入口名（决定 exe 文件名，如 `FioriGo_v0112`）。
+`[project.scripts]` 入口名（决定 exe 文件名，如 `FioriGo_v0113`）。
