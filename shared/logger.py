@@ -18,7 +18,8 @@ import re
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from config import APP_VERSION, log_dir
+from shared.config import APP_VERSION
+from shared.paths import log_dir
 
 
 LOG_PREFIX = "FioriGo_logon"

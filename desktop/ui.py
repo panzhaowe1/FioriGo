@@ -24,9 +24,9 @@ from tkinter import messagebox, ttk
 from typing import Any
 from urllib.parse import urlsplit
 
-from config import APP_VERSION, APP_NAME_CN, AUTHOR, app_icon_path, icon_dir
-from health import check_one, HealthResult, STATUS_OK
-from logger import log_dir
+from shared.config import APP_VERSION, APP_NAME_CN, AUTHOR, app_icon_path
+from shared.health import check_one, HealthResult, STATUS_OK
+from shared.paths import icon_dir, log_dir
 from PIL import Image, ImageTk
 
 # ---------------- 视觉常量：唯一「素白」方案 ----------------
@@ -1407,7 +1407,7 @@ class App(tk.Tk):
             self._hint_tip = None
 
     def _on_open_selected(self) -> None:
-        from chrome import open_system
+        from desktop.chrome import open_system
 
         env_key = self.current_env
         entries = self._env_entries.get(self.current_client, {}).get(env_key, [])

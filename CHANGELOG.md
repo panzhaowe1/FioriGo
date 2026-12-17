@@ -1,7 +1,15 @@
 # 版本说明（CHANGELOG）
 
-本文件记录每个版本的变更。程序版本以 `src/config.py` 的 `APP_VERSION` 为准，
+本文件记录每个版本的变更。程序版本以 `shared/config.py` 的 `APP_VERSION` 为准，
 exe 文件名由 `pyproject.toml` 的 `[project.scripts]` 入口名决定。
+
+## v0.1.14（2026-12-17）
+
+- 目录重构：源码拆为 `shared/`（共用逻辑）、`desktop/`（Windows 桌面端）、`mobile/`（Kivy 移动端）、`tools/`（开发工具），原 `src/` 移除。
+- 新增 `shared/paths.py`：桌面与移动端的只读资源目录、可写数据目录、日志目录分离。
+- `png2ico.py` 优化后移入 `tools/` 并纳入版本库；图标源图 `assets/fiorigo.png` 明确排除，不入库。
+- 移动端方案确定：Kivy + Android 优先，登录走系统浏览器（不保留桌面端 Chrome Profile 隔离）；iOS 仅预留。
+- 版本升级到 v0.1.14，桌面与移动端同步，exe 名 `FioriGo_v0114.exe`。
 
 ## v0.1.13（2026-12-16）
 

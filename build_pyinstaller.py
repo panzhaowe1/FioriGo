@@ -12,12 +12,12 @@
 不触碰 fspack 的 dist/，两套产物可共存、互不影响。
 
 产物：
-    onedir  : dist_pyinstaller/FioriGo_v0113/FioriGo_v0113.exe + _internal/
-    onefile : dist_pyinstaller/FioriGo_v0113.exe（单文件）
+    onedir  : dist_pyinstaller/FioriGo_v0114/FioriGo_v0114.exe + _internal/
+    onefile : dist_pyinstaller/FioriGo_v0114.exe（单文件）
 
 说明：
-    - 入口 src/main.py 使用平铺导入（from config import ...），用 --paths src
-      让 PyInstaller 能解析到 src/ 下的本地模块；
+    - 入口 desktop/main.py 使用包导入（from shared.xxx / from desktop.xxx），
+      用 --paths 项目根让 PyInstaller 解析 shared/ 与 desktop/ 两个包；
     - --noconsole：GUI 子系统，双击不弹黑色控制台窗口；
     - 不声明 DPI 感知，Windows 按系统缩放整体位图缩放界面，不受 DPI 变化影响；
     - PyInstaller 6.x + Python 3.12 不支持 Win7，目标机需 Win8+。
@@ -78,7 +78,7 @@ def build(onefile: bool = False) -> int:
         "--distpath", str(DIST),          # 产物独立到 dist_pyinstaller/，不碰 fspack 的 dist/
         "--workpath", str(ROOT / "build_pyinstaller"),  # 构建缓存也隔离
         "--specpath", str(ROOT / "build_pyinstaller"),
-        "--paths", str(ROOT / "src"),
+        "--paths", str(ROOT),
     ]
     if icon.is_file():
         cmd += ["--icon", str(icon)]
@@ -88,7 +88,7 @@ def build(onefile: bool = False) -> int:
         assets = ROOT / "assets"
         if assets.is_dir():
             cmd += ["--add-data", f"{assets};assets"]
-    cmd += [str(ROOT / "src" / "main.py")]
+    cmd += [str(ROOT / "desktop" / "main.py")]
 
     print(f"构建 PyInstaller {'onefile' if onefile else 'onedir'}:\n", " ".join(cmd), "\n")
     rc = subprocess.run(cmd, cwd=ROOT, check=False).returncode

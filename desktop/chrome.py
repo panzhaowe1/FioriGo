@@ -26,7 +26,7 @@ import subprocess
 
 from pathlib import Path
 
-from config import WINDOW_MODE
+from shared.config import WINDOW_MODE
 
 
 CHROME_EXE = "chrome.exe"

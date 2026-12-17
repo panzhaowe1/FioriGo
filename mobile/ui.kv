@@ -1,0 +1,53 @@
+#:kivy 2.2.0
+
+<SystemCard@Button>:
+    size_hint_y: None
+    height: "56dp"
+    background_normal: ""
+    background_color: 0.97, 0.98, 0.99, 1
+    color: 0.12, 0.15, 0.20, 1
+    font_size: "16sp"
+    halign: "left"
+    valign: "middle"
+    padding_x: "16dp"
+
+<RootWidget>:
+    orientation: "vertical"
+    padding: "12dp", "20dp", "12dp", "12dp"
+    spacing: "10dp"
+    canvas.before:
+        Color:
+            rgba: 1, 1, 1, 1
+        Rectangle:
+            pos: self.pos
+            size: self.size
+
+    Label:
+        text: "飞驰 FioriGo"
+        size_hint_y: None
+        height: "38dp"
+        halign: "left"
+        text_size: self.width, None
+        font_size: "22sp"
+        bold: True
+        color: 0.12, 0.15, 0.20, 1
+
+    Label:
+        text: root.status
+        size_hint_y: None
+        height: "44dp"
+        halign: "left"
+        valign: "top"
+        text_size: self.width, None
+        font_size: "13sp"
+        color: 0.42, 0.46, 0.52, 1
+
+    ScrollView:
+        size_hint_y: 1
+        bar_width: "4dp"
+        GridLayout:
+            id: cards
+            cols: 1
+            size_hint_y: None
+            height: self.minimum_height
+            spacing: "8dp"

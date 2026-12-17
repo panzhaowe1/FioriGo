@@ -22,7 +22,7 @@ import urllib.request
 
 from dataclasses import dataclass
 
-from config import APP_VERSION, HEALTH_TIMEOUT, SystemDef
+from shared.config import APP_VERSION, HEALTH_TIMEOUT, SystemDef
 
 
 STATUS_OK = "ok"

@@ -5,15 +5,15 @@
 
 用法：
     python build_fsp.py            # 构建 exe 并生成 NSIS 安装包
-    python build_fsp.py exe        # 只构建 exe（dist/FioriGo_v0113.exe + runtime）
+    python build_fsp.py exe        # 只构建 exe（dist/FioriGo_v0114.exe + runtime）
     python build_fsp.py installer  # 只生成安装包（复用已构建的 exe）
 
 与 build_pyinstaller.py 完全独立：本脚本只写 dist/，PyInstaller 脚本只写
 dist_pyinstaller/，互不覆盖。
 
 产物：
-    dist/FioriGo_v0113.exe
-    dist/release/FioriGo-0.1.13-py3.12.x-windows-x86_64-slim-setup.exe
+    dist/FioriGo_v0114.exe
+    dist/release/FioriGo-0.1.14-py3.12.x-windows-x86_64-slim-setup.exe
     dist/release/win7-compat-report.txt
 
 说明：

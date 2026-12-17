@@ -17,6 +17,9 @@ layout.json
 # ===== 客户 LOGO / 品牌资产（如获授权可单独放行）=====
 # app.ico 是客户图标，不入库；开源构建回退到 fspack/Tk 默认图标
 app.ico
+# 图标源图（客户品牌资产），只本地用于生成 app.ico，不入库
+assets/fiorigo.png
+fiorigo.png
 assets/icons/clients/
 # 从客户原始大图裁出的历史品牌素材，无代码引用，不入库
 assets/history/
@@ -32,6 +35,8 @@ dist/
 build_pyinstaller/
 dist_pyinstaller/
 *.spec
+# 移动端 buildozer 配置必须入库（上面的 *.spec 是 PyInstaller 构建产物）
+!mobile/buildozer.spec
 .pytest_cache/
 .mypy_cache/
 

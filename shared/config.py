@@ -13,14 +13,13 @@ import sys
 
 from dataclasses import dataclass, field
 from typing import Optional
-from pathlib import Path
 
 # ---------------- 全局常量 ----------------
 
 APP_NAME = "FioriGo"
 APP_NAME_CN = "飞驰"
-APP_VERSION = "0.1.13"
-APP_VERSION_TAG = "v0113"
+APP_VERSION = "0.1.14"
+APP_VERSION_TAG = "v0114"
 HEALTH_TIMEOUT = 4.0
 WINDOW_MODE = "maximized"          # normal / maximized / fullscreen / kiosk
 PROFILE_MODE = "isolated"          # shared / isolated；多登录态必须 isolated
@@ -55,34 +54,6 @@ def app_icon_path() -> str:
         if os.path.exists(p):
             return p
     return os.path.join(app_dir(), "app.ico")
-
-
-def icon_dir() -> Path:
-    """环境图标目录。
-
-    ui.py 里是 `base / f"{system.key}.png"`，所以必须返回 Path，不能返回 str。
-    同时兼容两种目录位置，图标缺失时也不崩溃（ui.py 内部有 is_file() 检查）。
-    """
-    if getattr(sys, "frozen", False):
-        candidates = [
-            Path(app_dir()) / "assets" / "icons",
-            Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
-            / "assets" / "icons",
-        ]
-    else:
-        here = Path(__file__).resolve().parent
-        candidates = [
-            here.parent / "assets" / "icons",   # 项目根目录/assets/icons
-            here / "assets" / "icons",          # src/assets/icons
-        ]
-    for p in candidates:
-        if p.is_dir():
-            return p
-    return candidates[0]
-
-
-def log_dir() -> str:
-    return os.path.join(os.path.expanduser("~"), "FioriGo_logon_logs")
 
 
 def _safe_name(value: str) -> str:
